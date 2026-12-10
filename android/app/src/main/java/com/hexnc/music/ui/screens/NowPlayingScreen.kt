@@ -268,7 +268,7 @@ fun NowPlayingScreen(container: AppContainer, onBack: () -> Unit) {
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding)
-                        .padding(horizontal = 32.dp),
+                        .padding(horizontal = Space.xxxl),
                 )
             } else if (immersive) {
                 ImmersivePane(
@@ -378,7 +378,7 @@ fun NowPlayingScreen(container: AppContainer, onBack: () -> Unit) {
                     onSeek = { container.playback.seekTo(it) },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 8.dp),
+                        .padding(bottom = Space.sm),
                 )
             }
             // Both sheets are composed inside the Scaffold's content on purpose: Miuix `Overlay*`
@@ -776,7 +776,7 @@ private fun ImmersivePane(
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 32.dp),
+                modifier = Modifier.padding(horizontal = Space.xxxl),
             )
             Spacer(Modifier.height(4.dp))
             Text(
@@ -786,7 +786,7 @@ private fun ImmersivePane(
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 32.dp),
+                modifier = Modifier.padding(horizontal = Space.xxxl),
             )
             Spacer(Modifier.height(20.dp))
             LyricsPane(
@@ -899,7 +899,7 @@ private fun LyricsPane(
         EmptyState(
             title = strings.nowPlayingLyrics,
             body = body,
-            modifier = modifier.padding(horizontal = 32.dp),
+            modifier = modifier.padding(horizontal = Space.xxxl),
             actionLabel = if (loading) null else strings.lyricSearchAction,
             onAction = openSearch,
         )
@@ -935,7 +935,7 @@ private fun LyricsPane(
     if (sheet.isUnsynced) {
         LazyColumn(
             modifier = modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+            contentPadding = PaddingValues(horizontal = Space.xxl, vertical = Space.lg),
         ) {
             itemsIndexed(sheet.lines) { _, line ->
                 LyricLineRow(
@@ -1016,7 +1016,7 @@ private fun LyricsPane(
             modifier = Modifier
                 .fillMaxSize()
                 .onSizeChanged { viewportPx = it.height },
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = sidePad),
+            contentPadding = PaddingValues(horizontal = Space.xxl, vertical = sidePad),
         ) {
             itemsIndexed(sheet.lines) { index, line ->
                 LyricLineRow(
@@ -1042,7 +1042,7 @@ private fun LyricsPane(
                 onClick = { autoFollow = true },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 8.dp),
+                    .padding(bottom = Space.sm),
             )
         }
     }
@@ -1262,7 +1262,7 @@ private fun QueueSheet(
         onDismissRequest = onDismiss,
     ) {
         if (queue.isEmpty()) {
-            Caption(strings.queueEmpty, Modifier.padding(horizontal = 20.dp, vertical = 24.dp))
+            Caption(strings.queueEmpty, Modifier.padding(horizontal = Space.xl, vertical = Space.xxl))
             return@OverlayBottomSheet
         }
         BoxWithConstraints {

@@ -301,7 +301,7 @@ fun LibraryScreen(
                     val all = songs
                     HexList(
                         contentPadding = PaddingValues(
-                            top = 8.dp,
+                            top = Space.sm,
                             bottom = padding.calculateBottomPadding() + 24.dp,
                         ),
                     ) {
@@ -473,7 +473,7 @@ private fun StatsCard(
     onOpen: (Route) -> Unit,
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Space.md, vertical = Space.sm),
         cornerRadius = 20.dp,
         colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer),
         pressFeedbackType = PressFeedbackType.None,
@@ -504,7 +504,7 @@ private fun StatsCard(
 @Composable
 private fun StatCell(label: String, value: String, icon: ImageVector, onClick: () -> Unit) {
     Column(
-        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
+        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = Space.sm, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(

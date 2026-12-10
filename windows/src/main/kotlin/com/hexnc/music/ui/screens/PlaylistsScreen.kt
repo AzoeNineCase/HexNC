@@ -1,5 +1,6 @@
 package com.hexnc.music.ui.screens
 
+import com.hexnc.music.ui.design.Space
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -173,13 +174,13 @@ fun PlaylistsScreen(
                 )
                 else -> HexList(
                     contentPadding = PaddingValues(
-                        top = 8.dp,
+                        top = Space.sm,
                         bottom = padding.calculateBottomPadding() + 24.dp,
                     ),
                 ) {
                     if (syncing) {
                         item(key = "sync") {
-                            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+                            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Space.xl, vertical = 10.dp)) {
                                 Text(
                                     text = syncLine,
                                     style = MiuixTheme.textStyles.footnote1,
@@ -256,7 +257,7 @@ fun PlaylistsScreen(
             title = strings.createPlaylist,
             onDismissRequest = { showCreate = false },
         ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Space.xs)) {
                 TextField(
                     value = newName,
                     onValueChange = { newName = it },
@@ -304,7 +305,7 @@ private fun PlaylistRow(playlist: Playlist, strings: Strings, onClick: () -> Uni
     )
     if (playlist.subscribed) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, top = 0.dp, bottom = 2.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = Space.xl, top = 0.dp, bottom = Space.xxs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(

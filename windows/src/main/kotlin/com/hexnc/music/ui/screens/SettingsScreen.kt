@@ -1,5 +1,6 @@
 package com.hexnc.music.ui.screens
 
+import com.hexnc.music.ui.design.Space
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -447,7 +448,7 @@ fun SettingsScreen(
                 }
             }
             item(key = "lyricPreview") {
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Space.xl, vertical = Space.md)) {
                     Text(
                         text = strings.lyricPreviewText,
                         style = MiuixTheme.textStyles.title4,
@@ -520,7 +521,7 @@ fun SettingsScreen(
                 )
             }
             item(key = "disclaimer") {
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Space.xl, vertical = Space.md)) {
                     Text(
                         text = strings.disclaimer,
                         style = MiuixTheme.textStyles.footnote1,
@@ -562,7 +563,7 @@ fun SettingsScreen(
             summary = strings.signOutConfirm,
             onDismissRequest = { confirmingSignOut = false },
         ) {
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = Space.xs)) {
                 TextButton(text = strings.cancel, onClick = { confirmingSignOut = false })
                 Spacer(Modifier.width(12.dp))
                 TextButton(
@@ -584,7 +585,7 @@ fun SettingsScreen(
             summary = strings.clearLibraryConfirm,
             onDismissRequest = { confirmingClear = false },
         ) {
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = Space.xs)) {
                 TextButton(text = strings.cancel, onClick = { confirmingClear = false })
                 Spacer(Modifier.width(12.dp))
                 TextButton(
@@ -607,7 +608,7 @@ fun SettingsScreen(
             summary = if (cacheBytes < 0L) strings.mediaCache else strings.cacheUsage(formatBytes(cacheBytes)),
             onDismissRequest = { confirmingCacheClear = false },
         ) {
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = Space.xs)) {
                 TextButton(text = strings.cancel, onClick = { confirmingCacheClear = false })
                 Spacer(Modifier.width(12.dp))
                 TextButton(
@@ -735,7 +736,7 @@ private fun SliderRow(
     steps: Int,
     onValueChange: (Float) -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Space.xl, vertical = Space.sm)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,

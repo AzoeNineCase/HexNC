@@ -1,5 +1,6 @@
 package com.hexnc.music.ui.screens
 
+import com.hexnc.music.ui.design.Space
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -157,7 +158,7 @@ fun NeteaseAlbumsScreen(
                 )
                 else -> HexList(
                     contentPadding = PaddingValues(
-                        top = 8.dp,
+                        top = Space.sm,
                         bottom = padding.calculateBottomPadding() + 24.dp,
                     ),
                 ) {
@@ -196,7 +197,7 @@ private fun SyncStatusLine(syncedAt: Long, refreshing: Boolean, failed: Boolean)
         syncedAt <= 0L -> strings.neverSynced
         else -> strings.lastSyncedAt(formatTimestamp(syncedAt))
     }
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Space.xl, vertical = 6.dp)) {
         Text(
             text = text,
             style = MiuixTheme.textStyles.footnote1,

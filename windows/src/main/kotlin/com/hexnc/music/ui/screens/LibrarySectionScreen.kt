@@ -168,7 +168,7 @@ fun LibrarySectionScreen(
             } else {
                 HexList(
                     contentPadding = PaddingValues(
-                        top = 8.dp,
+                        top = Space.sm,
                         bottom = padding.calculateBottomPadding() + 24.dp,
                     ),
                 ) {
@@ -205,7 +205,7 @@ fun LibrarySectionScreen(
                 )
                 HexList(
                     contentPadding = PaddingValues(
-                        top = 8.dp,
+                        top = Space.sm,
                         bottom = padding.calculateBottomPadding() + 24.dp,
                     ),
                 ) {

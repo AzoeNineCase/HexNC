@@ -1,5 +1,6 @@
 package com.hexnc.music.ui.screens
 
+import com.hexnc.music.ui.design.Space
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -262,7 +263,7 @@ fun PlaylistDetailScreen(
             title = strings.renamePlaylist,
             onDismissRequest = { renaming = false },
         ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Space.xs)) {
                 TextField(
                     value = nameDraft,
                     onValueChange = { nameDraft = it },
@@ -295,7 +296,7 @@ fun PlaylistDetailScreen(
             summary = strings.deletePlaylistConfirm,
             onDismissRequest = { confirmingDelete = false },
         ) {
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = Space.xs)) {
                 TextButton(text = strings.cancel, onClick = { confirmingDelete = false })
                 Spacer(Modifier.width(12.dp))
                 TextButton(
@@ -560,13 +561,13 @@ private fun SongCollection(
     onDownloadAll: (() -> Unit)? = null,
 ) {
     HexList(
-        contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding + 24.dp),
+        contentPadding = PaddingValues(top = Space.sm, bottom = bottomPadding + 24.dp),
     ) {
         item(key = "header") { header() }
         item(key = "verbs") {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Space.xl, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.md),
             ) {
                 if (songs.isNotEmpty()) {
                     Button(onClick = onPlayAll) {
@@ -625,7 +626,7 @@ private fun CollectionHeader(
     songs: List<Song>,
     strings: Strings,
 ) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Space.xl, vertical = Space.md)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CoverArt(
                 coverUrl = coverUrl,

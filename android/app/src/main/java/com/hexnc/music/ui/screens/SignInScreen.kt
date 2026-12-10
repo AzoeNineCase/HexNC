@@ -1,5 +1,6 @@
 package com.hexnc.music.ui.screens
 
+import com.hexnc.music.ui.design.Space
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -188,7 +189,7 @@ fun SignInScreen(
                 onTabSelected = { tab = it },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(horizontal = Space.xl, vertical = Space.md),
             )
 
             if (tab == 3) {
@@ -204,12 +205,12 @@ fun SignInScreen(
             } else {
                 HexList(
                     modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(bottom = 24.dp),
+                    contentPadding = PaddingValues(bottom = Space.xxl),
                 ) {
                 if (tab == 0) {
                     item(key = "qr") {
                         Column(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = Space.xl),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Caption(strings.qrHint)
@@ -265,7 +266,7 @@ fun SignInScreen(
                     }
                 } else if (tab == 1) {
                     item(key = "credentials") {
-                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Space.xl)) {
                             TextField(
                                 value = account,
                                 onValueChange = { account = it },
@@ -289,7 +290,7 @@ fun SignInScreen(
                             Spacer(Modifier.height(16.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(Space.md),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Button(
@@ -325,7 +326,7 @@ fun SignInScreen(
                     }
                 } else {
                     item(key = "cookie") {
-                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Space.xl)) {
                             Text(
                                 text = strings.cookieTitle,
                                 style = MiuixTheme.textStyles.subtitle,
@@ -362,13 +363,13 @@ fun SignInScreen(
                 }
 
                 item(key = "risk") {
-                    Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(Space.xl)) {
                         Caption(strings.accountRiskWarning)
                     }
                 }
 
                 item(key = "note") {
-                    Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(Space.xl)) {
                         Caption(strings.disclaimerBody)
                     }
                 }

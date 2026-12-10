@@ -1,5 +1,6 @@
 package com.hexnc.music.ui.screens
 
+import com.hexnc.music.ui.design.Space
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -148,7 +149,7 @@ fun SearchScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
+                        .padding(horizontal = Space.xl),
                 )
             }
             item(key = "tabs") {
@@ -163,7 +164,7 @@ fun SearchScreen(
                     onTabSelected = { tab = it },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                        .padding(horizontal = Space.xl, vertical = Space.md),
                 )
             }
 
@@ -176,7 +177,7 @@ fun SearchScreen(
                     item(key = "localHeader") { SectionHeader(strings.localResults) }
                     if (localSongs.isEmpty()) {
                         item(key = "localEmpty") {
-                            Caption(strings.noResults, modifier = Modifier.padding(horizontal = 20.dp))
+                            Caption(strings.noResults, modifier = Modifier.padding(horizontal = Space.xl))
                         }
                     } else {
                         items(localSongs, key = { "local-${it.id}" }) { song ->
@@ -197,7 +198,7 @@ fun SearchScreen(
                             SectionHeader(strings.neteaseResults)
                             Caption(
                                 text = strings.neteaseMusic,
-                                modifier = Modifier.padding(horizontal = 20.dp),
+                                modifier = Modifier.padding(horizontal = Space.xl),
                             )
                         }
                     }
@@ -208,7 +209,7 @@ fun SearchScreen(
                         item(key = "failed") {
                             Caption(
                                 text = strings.searchFailed,
-                                modifier = Modifier.padding(horizontal = 20.dp),
+                                modifier = Modifier.padding(horizontal = Space.xl),
                             )
                         }
                     } else {
@@ -309,7 +310,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.remoteSection(
         1 -> {
             val albums = result?.albums.orEmpty()
             if (albums.isEmpty()) {
-                item(key = "ra-empty") { Caption(strings.noResults, modifier = Modifier.padding(horizontal = 20.dp)) }
+                item(key = "ra-empty") { Caption(strings.noResults, modifier = Modifier.padding(horizontal = Space.xl)) }
             } else {
                 items(albums, key = { "ra-${it.id}" }) { album ->
                     CollectionRow(
@@ -327,7 +328,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.remoteSection(
         2 -> {
             val artists = result?.artists.orEmpty()
             if (artists.isEmpty()) {
-                item(key = "rt-empty") { Caption(strings.noResults, modifier = Modifier.padding(horizontal = 20.dp)) }
+                item(key = "rt-empty") { Caption(strings.noResults, modifier = Modifier.padding(horizontal = Space.xl)) }
             } else {
                 items(artists, key = { "rt-${it.id}" }) { artist ->
                     CollectionRow(
@@ -345,7 +346,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.remoteSection(
         3 -> {
             val playlists = result?.playlists.orEmpty()
             if (playlists.isEmpty()) {
-                item(key = "rp-empty") { Caption(strings.noResults, modifier = Modifier.padding(horizontal = 20.dp)) }
+                item(key = "rp-empty") { Caption(strings.noResults, modifier = Modifier.padding(horizontal = Space.xl)) }
             } else {
                 items(playlists, key = { "rp-${it.id}" }) { playlist ->
                     CollectionRow(
@@ -364,7 +365,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.remoteSection(
         else -> {
             val songs = result?.songs.orEmpty()
             if (songs.isEmpty()) {
-                item(key = "rs-empty") { Caption(strings.noResults, modifier = Modifier.padding(horizontal = 20.dp)) }
+                item(key = "rs-empty") { Caption(strings.noResults, modifier = Modifier.padding(horizontal = Space.xl)) }
             } else {
                 items(songs, key = { "rs-${it.id}" }) { song ->
                     RemoteSongRow(song = song, strings = strings, onClick = { onSong(song) })
