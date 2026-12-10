@@ -97,6 +97,9 @@ class Strings(val language: Language) {
     val favorites get() = p("我喜欢的音乐", "Liked songs")
     val recentlyAdded get() = p("最近添加", "Recently added")
     val recentlyPlayed get() = p("最近播放", "Recently played")
+
+    /** Home hero label above the last track the user opened. */
+    val continuePlaying get() = p("继续播放", "Continue playing")
     val browse get() = p("浏览", "Browse")
     val localMusic get() = p("本地音乐", "Local music")
     val neteaseMusic get() = p("网易云音乐", "NetEase Cloud Music")

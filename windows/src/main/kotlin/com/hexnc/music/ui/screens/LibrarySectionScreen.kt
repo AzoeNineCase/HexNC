@@ -1,8 +1,15 @@
 package com.hexnc.music.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -11,6 +18,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,10 +36,13 @@ import com.hexnc.music.ui.components.LoadingBox
 import com.hexnc.music.ui.components.SongRow
 import com.hexnc.music.ui.components.TrackActionsSheet
 import com.hexnc.music.ui.components.rememberLyricImporter
+import com.hexnc.music.ui.design.Space
+import com.hexnc.music.ui.i18n.Strings
 import com.hexnc.music.ui.i18n.LocalStrings
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.SnackbarHost
@@ -73,6 +85,12 @@ fun LibrarySectionScreen(
     var showActions by remember { mutableStateOf(false) }
     var showAddToPlaylist by remember { mutableStateOf(false) }
 
+    // Sorting is a view over the shelf, not a second query: the repository returns one order per
+    // shelf, and a page-level toggle keeps the toolbar useful without a round trip to the database.
+    var sortAscending by remember(section) { mutableStateOf(true) }
+    val visible = remember(songs, sortAscending) {
+        if (sortAscending) songs.sortedBy { it.title.lowercase() } else songs.sortedByDescending { it.title.lowercase() }
+    }
     suspend fun reload() {
         when (section) {
             LibrarySection.SONGS -> songs = container.library.songs()
@@ -169,22 +187,39 @@ fun LibrarySectionScreen(
             }
 
             songs.isEmpty() -> EmptyState(title = title, body = strings.libraryEmptyBody)
-            else -> HexList(
-                contentPadding = PaddingValues(
-                    top = 8.dp,
-                    bottom = padding.calculateBottomPadding() + 24.dp,
-                ),
-            ) {
-                items(songs, key = { "song-" + it.id }) { song ->
-                    SongRow(
-                        song = song,
-                        strings = strings,
-                        onClick = { playFrom(songs, song) },
-                        onLongClick = {
-                            actionsSong = song
-                            showActions = true
-                        },
-                    )
+            else -> Column {
+                // Pinned above the list rather than a sticky header: the foundation build this app
+                // ships does not expose `LazyListScope.stickyHeader`, and a column child stays put
+                // with less machinery than a hand-rolled pinned item.
+                ListToolbar(
+                    strings = strings,
+                    onPlayAll = { if (visible.isNotEmpty()) scope.launch { container.playback.play(visible, 0) } },
+                    onShuffle = {
+                        if (visible.isNotEmpty()) {
+                            scope.launch { container.playback.play(visible, visible.indices.random()) }
+                        }
+                    },
+                    sortAscending = sortAscending,
+                    onToggleSort = { sortAscending = !sortAscending },
+                    onSearch = { onNavigate(Route.Search) },
+                )
+                HexList(
+                    contentPadding = PaddingValues(
+                        top = 8.dp,
+                        bottom = padding.calculateBottomPadding() + 24.dp,
+                    ),
+                ) {
+                    items(visible, key = { "song-" + it.id }) { song ->
+                        SongRow(
+                            song = song,
+                            strings = strings,
+                            onClick = { playFrom(visible, song) },
+                            onLongClick = {
+                                actionsSong = song
+                                showActions = true
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -205,5 +240,50 @@ fun LibrarySectionScreen(
         onSetCover = { message(strings.changeCover) },
         onImportLyric = { actionsSong?.id?.let(importLyric) },
         onDeleted = { message(strings.delete) },
+    )
+}
+
+/**
+ * The sticky bar above a shelf: the four actions the task book asks a list page to expose.
+ *
+ * It is intentionally text-only. The app ships a small icon set, and a row of unlabelled glyphs for
+ * "play all / shuffle / sort / search" would be a guessing game; Chinese and English labels are both
+ * short enough to fit on one line at a phone width.
+ */
+@Composable
+private fun ListToolbar(
+    strings: Strings,
+    onPlayAll: () -> Unit,
+    onShuffle: () -> Unit,
+    sortAscending: Boolean,
+    onToggleSort: () -> Unit,
+    onSearch: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MiuixTheme.colorScheme.background.copy(alpha = 0.94f))
+            .padding(horizontal = Space.lg, vertical = Space.sm),
+        horizontalArrangement = Arrangement.spacedBy(Space.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ToolbarChip(strings.playAll, onPlayAll)
+        ToolbarChip(strings.shuffleAll, onShuffle)
+        ToolbarChip(if (sortAscending) strings.sortTitleAsc else strings.sortTitleDesc, onToggleSort)
+        ToolbarChip(strings.tabSearch, onSearch)
+    }
+}
+
+@Composable
+private fun ToolbarChip(label: String, onClick: () -> Unit) {
+    Text(
+        text = label,
+        style = MiuixTheme.textStyles.footnote1,
+        color = MiuixTheme.colorScheme.primary,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = Space.md, vertical = Space.xs),
     )
 }

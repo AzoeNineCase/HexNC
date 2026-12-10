@@ -2,6 +2,7 @@ package com.hexnc.music.ui.screens
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -84,6 +85,9 @@ import com.hexnc.music.ui.components.MAX_LIST_WIDTH
 import com.hexnc.music.ui.components.SongInfoSheet
 import com.hexnc.music.ui.components.formatDuration
 import com.hexnc.music.ui.design.CoverPixels
+import com.hexnc.music.ui.design.Radius
+import com.hexnc.music.ui.design.Motion as DesignMotion
+import com.hexnc.music.ui.design.Space
 import com.hexnc.music.ui.design.Palette
 import com.hexnc.music.ui.i18n.LocalStrings
 import com.hexnc.music.ui.i18n.Strings
@@ -584,9 +588,9 @@ private fun PlayerPane(
                     imageVector = if (song.favorite) MiuixIcons.FavoritesFill else MiuixIcons.Favorites,
                     contentDescription = if (song.favorite) strings.removeFromFavorites
                     else strings.addToFavorites,
-                    modifier = Modifier.size(26.dp),
+                    modifier = Modifier.size(24.dp),
                     tint = if (song.favorite) MiuixTheme.colorScheme.primary
-                    else MiuixTheme.colorScheme.onBackgroundVariant,
+                    else MiuixTheme.colorScheme.onBackgroundVariant.copy(alpha = 0.68f),
                 )
             }
             IconButton(
@@ -606,13 +610,13 @@ private fun PlayerPane(
                 onClick = { container.playback.toggle() },
                 backgroundColor = MiuixTheme.colorScheme.primary,
                 cornerRadius = Radii.pill,
-                minWidth = 64.dp,
-                minHeight = 64.dp,
+                minWidth = 56.dp,
+                minHeight = 56.dp,
             ) {
                 Icon(
                     imageVector = if (isPlaying) MiuixIcons.Pause else MiuixIcons.Play,
                     contentDescription = if (isPlaying) strings.pause else strings.play,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(28.dp),
                     tint = MiuixTheme.colorScheme.onPrimary,
                 )
             }
@@ -670,7 +674,8 @@ private fun modeLabel(mode: PlayMode, strings: Strings): String = when (mode) {
  *
  * It is deliberately thin and outside the scrolling column: inside the column it scrolled away with
  * the transport, so the one control that answers "where am I" was only reachable after scrolling
- * back up. The 18 dp box is the touch target — the bar itself stays 3 dp.
+ * back up. The 18 dp box is the touch target — the bar itself stays 2 dp and thickens to 4 dp while
+ * a finger is on it, so the target grows exactly when someone is aiming at it.
  */
 @Composable
 private fun BottomProgressBar(
@@ -683,13 +688,18 @@ private fun BottomProgressBar(
     var dragMs by remember { mutableStateOf<Long?>(null) }
     val shownMs = (dragMs ?: positionMs).coerceIn(0L, total)
     val fraction = (shownMs.toFloat() / total).coerceIn(0f, 1f)
+    val barHeight by animateDpAsState(
+        targetValue = if (dragMs != null) 4.dp else 2.dp,
+        animationSpec = tween(DesignMotion.fastMs, easing = Motion.standard),
+        label = "seek-thickness",
+    )
 
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = Spacing.lg)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TimeCaption(formatDuration(shownMs))
             TimeCaption(formatDuration(durationMs))
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(Space.xs))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -716,15 +726,15 @@ private fun BottomProgressBar(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(3.dp)
-                    .clip(RoundedCornerShape(2.dp))
+                    .height(barHeight)
+                    .clip(RoundedCornerShape(Radius.pill))
                     .background(MiuixTheme.colorScheme.surfaceContainerHigh),
             )
             Box(
                 Modifier
                     .fillMaxWidth(fraction)
-                    .height(3.dp)
-                    .clip(RoundedCornerShape(2.dp))
+                    .height(barHeight)
+                    .clip(RoundedCornerShape(Radius.pill))
                     .background(MiuixTheme.colorScheme.primary),
             )
         }

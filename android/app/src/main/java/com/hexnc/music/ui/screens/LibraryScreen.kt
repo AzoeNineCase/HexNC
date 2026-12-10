@@ -5,6 +5,9 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +15,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -26,9 +31,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hexnc.music.data.db.AlbumGroup
@@ -48,9 +58,13 @@ import com.hexnc.music.ui.components.NavRow
 import com.hexnc.music.ui.components.SectionHeader
 import com.hexnc.music.ui.components.SongRow
 import com.hexnc.music.ui.components.TrackActionsSheet
+import com.hexnc.music.ui.design.Radius
+import com.hexnc.music.ui.design.Space
 import com.hexnc.music.ui.components.rememberLyricImporter
 import com.hexnc.music.ui.i18n.LocalStrings
+import coil3.compose.AsyncImage
 import com.hexnc.music.ui.i18n.Strings
+import java.io.File
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
@@ -67,6 +81,7 @@ import top.yukonga.miuix.kmp.icon.extended.Favorites
 import top.yukonga.miuix.kmp.icon.extended.Folder
 import top.yukonga.miuix.kmp.icon.extended.Import
 import top.yukonga.miuix.kmp.icon.extended.Music
+import top.yukonga.miuix.kmp.icon.extended.Play
 import top.yukonga.miuix.kmp.icon.extended.Playlist
 import top.yukonga.miuix.kmp.icon.extended.Recent
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
@@ -268,8 +283,19 @@ fun LibraryScreen(
                             bottom = padding.calculateBottomPadding() + 24.dp,
                         ),
                     ) {
-                        stats?.let { current ->
-                            item(key = "stats") {
+                        // The hero answers "what was I listening to" before any list: one wide 16:9
+                        // card with the last opened track, skipped on a fresh install.
+                        recentlyPlayed.firstOrNull()?.let { last ->
+                            item(key = "hero") {
+                                ContinueHero(
+                                    song = last,
+                                    strings = strings,
+                                    onClick = { playFrom(recentlyPlayed, last) },
+                                )
+                            }
+                        }
+
+                        stats?.let { current ->                            item(key = "stats") {
                                 StatsCard(
                                     stats = current,
                                     albumCount = albums.size,
@@ -508,5 +534,81 @@ private fun ImportSheet(
             BasicComponent(title = strings.supportsFormats, enabled = false)
             Spacer(Modifier.height(12.dp))
         }
+    }
+}
+
+/**
+ * The 16:9 "continue playing" card at the top of the home tab.
+ *
+ * The artwork is the whole card, with a bottom-up scrim so a bright cover cannot swallow the title;
+ * the play badge sits on the right edge instead of the centre so it never covers the song name.
+ */
+@Composable
+private fun ContinueHero(song: Song, strings: Strings, onClick: () -> Unit) {
+    val model: Any? = remember(song.coverUrl, song.coverOverridePath) {
+        when {
+            !song.coverOverridePath.isNullOrBlank() -> File(song.coverOverridePath).takeIf { it.exists() }
+            !song.coverUrl.isNullOrBlank() -> song.coverUrl
+            else -> null
+        }
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Space.md, vertical = Space.xs)
+            .aspectRatio(16f / 9f)
+            .clip(RoundedCornerShape(Radius.lg))
+            .background(MiuixTheme.colorScheme.surfaceContainer)
+            .clickable(onClick = onClick),
+    ) {
+        AsyncImage(
+            model = model,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f)),
+                    ),
+                ),
+        )
+        Column(modifier = Modifier.align(Alignment.BottomStart).padding(Space.lg)) {
+            Text(
+                text = strings.continuePlaying,
+                style = MiuixTheme.textStyles.footnote2,
+                color = Color.White.copy(alpha = 0.82f),
+            )
+            Spacer(Modifier.height(Space.xs))
+            Text(
+                text = song.title,
+                style = MiuixTheme.textStyles.title4,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = song.artist,
+                style = MiuixTheme.textStyles.footnote1,
+                color = Color.White.copy(alpha = 0.82f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(
+            imageVector = MiuixIcons.Play,
+            contentDescription = strings.playAll,
+            tint = Color.Black,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = Space.lg)
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.92f))
+                .padding(10.dp),
+        )
     }
 }

@@ -4,8 +4,11 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,8 +33,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.composed
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
@@ -40,7 +46,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -57,6 +65,9 @@ import com.hexnc.music.playback.DecodeCapability
 import com.hexnc.music.playback.DecodeSupport
 import com.hexnc.music.playback.PlayerSnapshot
 import com.hexnc.music.ui.platform.secondaryClick
+import com.hexnc.music.ui.design.Radius
+import com.hexnc.music.ui.design.Motion as DesignMotion
+import com.hexnc.music.ui.design.Space
 import com.hexnc.music.ui.theme.LocalAuroraTheme
 import com.hexnc.music.ui.theme.LocalIsDarkTheme
 import com.hexnc.music.ui.theme.Motion
@@ -197,6 +208,12 @@ fun HexList(
  * detail page, most of all — can line up with the list tabs instead of each picking its own width.
  */
 internal val MAX_LIST_WIDTH = 1120.dp
+
+/** The transport strip is 56 dp tall, below the 64 dp list row so it reads as chrome. */
+internal val MINI_PLAYER_HEIGHT = 56.dp
+
+/** Small artwork on that strip: 40 dp, a size that still reads as a cover at arm's length. */
+internal val MINI_PLAYER_COVER = 40.dp
 
 /** A small section heading with an optional trailing action. */
 @Composable
@@ -485,6 +502,7 @@ fun SongRow(
                 inset = if (showCover) RowMetrics.dividerInset else Spacing.md,
                 color = MiuixTheme.colorScheme.outline.copy(alpha = 0.3f),
             )
+            .pressScale(enabled = onClick != null)
             .secondaryClick(enabled = onLongClick != null) { onLongClick?.invoke() },
         cornerRadius = Radii.row,
         insideMargin = PaddingValues(horizontal = Spacing.xs, vertical = Spacing.xs),
@@ -575,6 +593,39 @@ private fun UnsupportedBadge(label: String) {
  * on its own — so every row that has actions also carries this button. It is deliberately quiet
  * (transparent, muted tint) so a list of them does not turn into a wall of dots.
  */
+/**
+ * Shrinks a row to 97% while it is held down, then springs back when the press ends.
+ *
+ * Miuix's [top.yukonga.miuix.kmp.basic.Card] owns its interaction source, so the press cannot be
+ * observed through it; instead this installs a detector that *watches* presses without consuming
+ * them (`detectTapGestures` only sees a gesture when the row's own handler already accepted it, and
+ * returning from `onPress` without consuming leaves the click intact).
+ */
+internal fun Modifier.pressScale(enabled: Boolean = true): Modifier = if (!enabled) this else composed {
+    var held by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (held) PRESS_SCALE else 1f,
+        animationSpec = tween(DesignMotion.fastMs, easing = DesignMotion.plain),
+        label = "press-scale",
+    )
+    this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .pointerInput(Unit) {
+            detectTapGestures(
+                onPress = {
+                    held = true
+                    tryAwaitRelease()
+                    held = false
+                },
+            )
+        }
+}
+
+/** How far a pressed row shrinks; small enough to read as feedback rather than movement. */
+private const val PRESS_SCALE = 0.97f
 @Composable
 internal fun MoreActionsButton(contentDescription: String, onClick: () -> Unit) {
     IconButton(
@@ -613,6 +664,7 @@ fun CollectionRow(
                 inset = 64.dp,
                 color = MiuixTheme.colorScheme.outline.copy(alpha = 0.3f),
             )
+            .pressScale(enabled = onClick != null)
             .secondaryClick(enabled = onLongClick != null) { onLongClick?.invoke() },
         cornerRadius = 10.dp,
         insideMargin = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
@@ -722,16 +774,16 @@ fun MiniPlayerBar(
             Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = RowMetrics.rowHeight)
+                .heightIn(min = MINI_PLAYER_HEIGHT)
                 .clickable(onClick = onOpen)
-                .padding(horizontal = RowMetrics.horizontalPadding, vertical = Spacing.xs),
+                .padding(horizontal = RowMetrics.horizontalPadding, vertical = Space.xxs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CoverArt(
                 coverUrl = song.coverUrl,
                 overridePath = song.coverOverridePath,
-                size = RowMetrics.cover,
-                corner = Radii.row,
+                size = MINI_PLAYER_COVER,
+                corner = Radius.xs,
             )
             Spacer(Modifier.width(Spacing.sm))
             Column(modifier = Modifier.weight(1f)) {
@@ -740,7 +792,8 @@ fun MiniPlayerBar(
                     style = MiuixTheme.textStyles.body2,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier.basicMarquee(),
                 )
                 Text(
                     text = song.displayArtist.ifBlank { strings.unknownArtist },
