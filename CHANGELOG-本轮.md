@@ -89,7 +89,7 @@
 
 **未落地（明确记录，不粉饰）**
 - **魔法数收敛（部分）**：`ui/screens/` 的 `.dp` 字面量从 **187 → 127**（Windows）、187 → 125（Android），把 `padding(horizontal/vertical/start/end/top/bottom/all = 2/4/8/12/16/20/24/32.dp)`、`spacedBy(8.dp)`、`padding(8.dp)` 这类纯间距换成 `Space.*`；剩下的 127 处是组件尺寸（44/48/56/240/300/320/900 等），语义上不该借用间距令牌，未强行替换。
-- **截图验收只做到一半**：`D:\AI Project\HexNC\TEST\shots\` 里是自动化抓到的真实界面（`01-library.png` 音乐库含 Hero「继续播放 · 后遗症 · 甜约翰 Sweet John」、`02-playlists.png` 歌单页、`06-detail.png` 空歌单空态、`09-actions.png`、`11-player.png` 等，另有 `TEST\nav-playlists.png` 经 OCR 核对过内容）。抓图脚本 `TEST\shot.ps1` 用 `PrintWindow` + `SetForegroundWindow`，但 Compose Desktop 不暴露 UIA 树、窗口一旦被其它程序遮挡就会抓到别人的画面，**播放页/队列/右键菜单三张仍待人工补**。
+- **截图验收只做到一半**：`D:\AI Project\HexNC\TEST\shots\` 里经 OCR 逐张核对过的真实界面是 `01-library.png` 与 `14-player.png`（音乐库，含 Hero「继续播放 · 后遗症 · 甜约翰 Sweet John」）、`02-playlists.png`（歌单页：我的歌单 / 全部本地音乐 / 网易云歌单）、`06-detail.png` 与 `11-player.png`（空歌单详情 + 空态「这个歌单还没有歌曲 / 去音乐库添加一些歌曲吧」）；其余同批文件（`04-search`、`05-settings`、`09-actions`、`12-local-list`、`13-after-play`、`15-now-playing`）身份未经核对，其中 `15-now-playing.png` 实测抓到的是遮挡在前的浏览器。抓图脚本 `TEST\shot.ps1` 用 `CopyFromScreen` + `SetForegroundWindow`，但 Compose Desktop 不暴露 UIA 树、窗口一旦被其它程序遮挡就会抓到别人的画面，**播放页/队列/右键菜单三张仍待人工补**。
 - 1000 首滑动掉帧测量仍未做（需要装 1000 首的真实库 + 持续运行环境，本轮只有 3 首本地歌，测不出意义）。
 - 页面转场没有改成自定义 400 ms 淡入 + 12 dp 上移：Miuix 0.9.4 的 `NavDisplay` 暴露的是 `NavTransition`（按 depth 变换的接口），不是 Compose 的 `transitionSpec`，要自定义得实现整个变换接口；现阶段沿用框架默认转场。
 
