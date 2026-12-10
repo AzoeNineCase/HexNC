@@ -11,7 +11,7 @@ plugins {
 }
 
 group = "com.hexnc.music"
-version = "1.2.0"
+version = "1.2.1"
 
 repositories {
     mavenCentral()
@@ -100,7 +100,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "HexNC"
-            packageVersion = "1.2.0"
+            packageVersion = "1.2.1"
             description = "HexNC — NetEase Cloud Music desktop client"
             vendor = "HexNC"
             copyright = "© HexNC"

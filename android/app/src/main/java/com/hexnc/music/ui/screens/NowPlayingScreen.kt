@@ -2,6 +2,7 @@ package com.hexnc.music.ui.screens
 
 import android.net.Uri
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -75,15 +77,20 @@ import com.hexnc.music.ui.components.AuroraWash
 import com.hexnc.music.ui.components.Caption
 import com.hexnc.music.ui.components.TimeCaption
 import com.hexnc.music.ui.components.CoverArt
+import com.hexnc.music.ui.components.DiscMode
 import com.hexnc.music.ui.components.EmptyState
 import com.hexnc.music.ui.components.LyricSearchSheet
 import com.hexnc.music.ui.components.PlayerOptionsSheet
 import com.hexnc.music.ui.components.MAX_LIST_WIDTH
 import com.hexnc.music.ui.components.SongInfoSheet
+import com.hexnc.music.ui.components.SpinningDisc
 import com.hexnc.music.ui.components.formatDuration
+import com.hexnc.music.ui.design.CoverPixels
+import com.hexnc.music.ui.design.Palette
 import com.hexnc.music.ui.i18n.LocalStrings
 import com.hexnc.music.ui.i18n.Strings
 import com.hexnc.music.ui.theme.LocalAuroraTheme
+import com.hexnc.music.ui.theme.LocalIsDarkTheme
 import com.hexnc.music.ui.theme.Motion
 import com.hexnc.music.ui.theme.Radii
 import com.hexnc.music.ui.theme.Spacing
@@ -122,6 +129,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 private const val COVER_SIZE = 268
 private const val COMPACT_COVER_SIZE = 196
 private const val QUEUE_MAX_HEIGHT = 430
+
+/** How long the queue stops following after the user scrolls it by hand. */
+private const val QUEUE_FOLLOW_RESUME_MS = 3_000L
 private val PROGRESS_DOCK_HEIGHT = 48.dp
 
 /**
@@ -170,6 +180,9 @@ fun NowPlayingScreen(container: AppContainer, onBack: () -> Unit) {
     // Immersive mode is a mode, not a control: it hides the chrome and keeps only the artwork and
     // the lyrics. It is left by tapping the cover, the one surface that stays on screen.
     var immersive by remember { mutableStateOf(false) }
+    // The form of the artwork belongs to the page, not to the track: cycling it on one song must not
+    // reset when the queue moves on.
+    var discMode by remember { mutableStateOf(DiscMode.Spinning) }
     val grantedByTrack by container.netease.granted.collectAsStateWithLifecycle()
 
     Scaffold(
@@ -287,6 +300,8 @@ fun NowPlayingScreen(container: AppContainer, onBack: () -> Unit) {
                             hasNext = snapshot.hasNext,
                             compact = compact,
                             coverSize = coverSize,
+                            discMode = discMode,
+                            onDiscModeChange = { discMode = it },
                             modifier = paneModifier,
                         )
                     }
@@ -406,7 +421,7 @@ fun NowPlayingScreen(container: AppContainer, onBack: () -> Unit) {
  * Page backdrop: the current cover, blurred past legibility.
  *
  * Three layers, in order: the cover blown out so it reads as colour rather than as a second image, a
- * vertical scrim in the theme background, and an 8% accent wash borrowed from the aurora gradient so
+ * vertical scrim in the theme background, and an accent wash (16%) taken from the artwork, falling back to the aurora accent so
  * the page still belongs to the active theme. Crossfaded rather than switched, because a hard cut on
  * skip flashes white.
  *
@@ -425,6 +440,20 @@ private fun PlayerBackdrop(song: Song) {
     }
     val aurora = LocalAuroraTheme.current
     val background = MiuixTheme.colorScheme.background
+    val dark = LocalIsDarkTheme.current
+    // The accent is taken from the artwork, not from the theme: it is what makes the page belong to
+    // the song. It starts at the theme accent so the first frame is never grey, and crossfades over
+    // the page transition time rather than snapping on a skip.
+    var accent by remember(song.id) { mutableStateOf(Color(aurora.accent)) }
+    LaunchedEffect(song.coverUrl, song.coverOverridePath, dark) {
+        val pixels = CoverPixels.load(song.coverUrl, song.coverOverridePath)
+        accent = Palette.fromCover(pixels, dark, Color(aurora.accent)).primary
+    }
+    val wash by animateColorAsState(
+        targetValue = accent,
+        animationSpec = tween(Motion.pageMs, easing = Motion.standard),
+        label = "cover-accent",
+    )
     Crossfade(
         targetState = model,
         animationSpec = tween(Motion.coverMs, easing = Motion.standard),
@@ -461,7 +490,7 @@ private fun PlayerBackdrop(song: Song) {
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                Color(aurora.accent).copy(alpha = 0.10f),
+                                wash.copy(alpha = 0.16f),
                                 Color.Transparent,
                             ),
                         ),
@@ -486,6 +515,8 @@ private fun PlayerPane(
     hasNext: Boolean,
     compact: Boolean = false,
     coverSize: Dp = COVER_SIZE.dp,
+    discMode: DiscMode = DiscMode.Spinning,
+    onDiscModeChange: (DiscMode) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -497,11 +528,13 @@ private fun PlayerPane(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(if (compact) 12.dp else 28.dp))
-        CoverArt(
+        SpinningDisc(
             coverUrl = song.coverUrl,
-            overridePath = song.coverOverridePath,
+            coverOverridePath = song.coverOverridePath,
             size = if (compact) COMPACT_COVER_SIZE.dp else coverSize,
-            corner = Radii.hero,
+            rotating = isPlaying,
+            mode = discMode,
+            onModeChange = onDiscModeChange,
         )
         Spacer(Modifier.height(if (compact) 18.dp else 28.dp))
         Text(
@@ -1176,6 +1209,41 @@ private fun QueueSheet(
     onDismiss: () -> Unit,
     onPick: (Int) -> Unit,
 ) {
+    val listState = rememberLazyListState()
+    val currentIndex = queue.indexOfFirst { it.id == currentId }
+    var autoFollow by remember { mutableStateOf(true) }
+    var dragTick by remember { mutableIntStateOf(0) }
+    // Distinguishes our own scroll from a finger on the list: both flip isScrollInProgress, but only
+    // one of them means the user wants to read somewhere else in the queue.
+    val selfScroll = remember { mutableStateOf(false) }
+
+    // Open the sheet on the track that is playing instead of at the top of a 200-entry list.
+    LaunchedEffect(show, currentIndex, autoFollow) {
+        if (!show || currentIndex < 0 || !autoFollow) return@LaunchedEffect
+        selfScroll.value = true
+        try {
+            listState.scrollToItem(currentIndex)
+        } finally {
+            selfScroll.value = false
+        }
+    }
+
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
+            if (scrolling && !selfScroll.value) {
+                autoFollow = false
+                dragTick++
+            }
+        }
+    }
+
+    // Follow again after a pause, so a stray drag does not pin the list for the rest of the song.
+    LaunchedEffect(dragTick) {
+        if (dragTick == 0) return@LaunchedEffect
+        delay(QUEUE_FOLLOW_RESUME_MS)
+        autoFollow = true
+    }
+
     OverlayBottomSheet(
         show = show,
         title = strings.upNext,
@@ -1185,13 +1253,25 @@ private fun QueueSheet(
             Caption(strings.queueEmpty, Modifier.padding(horizontal = 20.dp, vertical = 24.dp))
             return@OverlayBottomSheet
         }
-        LazyColumn(modifier = Modifier.heightIn(max = QUEUE_MAX_HEIGHT.dp)) {
-            itemsIndexed(queue, key = { index, item -> "$index:${item.id}" }) { index, item ->
-                BasicComponent(
-                    title = if (item.id == currentId) "▶ ${item.title}" else item.title,
-                    summary = item.displayArtist,
-                    onClick = { onPick(index) },
-                )
+        BoxWithConstraints {
+            // A sheet only gets whatever height the player leaves it; capping at 62% of that keeps
+            // the queue from swallowing the artwork, and the absolute cap stops it towering on tall
+            // windows. Previously it was a flat 430 dp, which clipped the first row on short screens.
+            val proportional = if (maxHeight.value.isFinite()) (maxHeight * 0.62f) else QUEUE_MAX_HEIGHT.dp
+            val sheetHeight = proportional.coerceAtMost(QUEUE_MAX_HEIGHT.dp)
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .heightIn(max = sheetHeight)
+                    .navigationBarsPadding(),
+            ) {
+                itemsIndexed(queue, key = { _, item -> item.id }) { index, item ->
+                    BasicComponent(
+                        title = if (item.id == currentId) "▶ ${item.title}" else item.title,
+                        summary = item.displayArtist,
+                        onClick = { onPick(index) },
+                    )
+                }
             }
         }
     }

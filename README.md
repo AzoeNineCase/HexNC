@@ -16,15 +16,25 @@
 
 | 文件 | 平台 | 说明 |
 | --- | --- | --- |
-| `HexNC-1.2.0-release.apk` | Android | 推荐；由项目自签名密钥签名，可直接安装 |
-| `HexNC-1.2.0-debug.apk` | Android | 调试版，包名带 `.debug` 后缀，可与正式版共存 |
-| `HexNC-1.2.0.msi` | Windows | WiX 安装包（约 108.0 MiB），无需本机预装 Java；可从开始菜单卸载 |
+| `HexNC-1.2.1-release.apk` | Android | 推荐；由项目自签名密钥签名，可直接安装 |
+| `HexNC-1.2.1-debug.apk` | Android | 调试版，包名带 `.debug` 后缀，可与正式版共存 |
+| `HexNC-1.2.1.msi` | Windows | WiX 安装包（约 108.1 MiB），无需本机预装 Java；安装包自带卸载入口，覆盖安装不会留下重复条目 |
 
-安卓用 `adb install -r HexNC-1.2.0-release.apk`，或把 APK 传到手机点击安装；Windows 双击 MSI 即可，
+安卓用 `adb install -r HexNC-1.2.1-release.apk`，或把 APK 传到手机点击安装；Windows 双击 MSI 即可，
 装新版会先卸掉旧版、只留一个「应用」条目。
 
-## 功能概览
+## 1.2.1 更新（第二轮任务书）
 
+- **队列起播**：点第 N 首真的从第 N 首开始；目标曲目被过滤时向后/向前找第一首仍可播放的，全不可播才提示。队列面板滚到当前曲、手动滚动后 3 秒不抢。
+- **歌单同步**：先取快照再判断是否需要重取详情（未镜像 / 10 分钟过期 / updateTime 变 / trackCount 变 / 7 天全量），修好了"网易云新增歌曲不同步"。
+- **侧边栏**：折叠状态持久化，跨 840 dp 阈值不再回弹。
+- **DSD 底噪**：新增音频带低通（Kaiser 窗，20 kHz 通带 / 24 kHz 阻带），半带抽头 15 → 47；24 kHz 以后实测 ≤ −100 dB。桌面端另有默认关闭的「导出当前播放 PCM」调试开关。
+- **本地歌词**：除同名 `.lrc` 外，支持 `Artist - Title.lrc`、`lyrics/` 子目录与带装饰后缀的标题（归一化后相等才接受）。
+- **旋转唱片**：播放页封面长按在 旋转 / 静态 / 方形 之间切换，12 秒一圈，不触发重组。
+- **设计令牌与封面取色**：`ui/design/Tokens.kt` 成为唯一尺度来源，播放页背景按 OKLCH 从封面取色（强调色 ≥ 3:1、正文 4.5:1），切歌 400 ms 过渡。
+- 版本 1.2.1（Android versionCode 5）；单测 339（Windows）/ 279（Android），0 失败。
+
+## 功能概览
 - **网易云**：扫码 / 手机号密码 / Cookie 三种登录，歌单同步（含**收藏专辑**，在「网易云专辑」分组里按需导入）、
   搜索、直链播放与落盘缓存。
 - **本地曲库**：扫描本地音乐（安卓走 MediaStore + SAF，Windows 扫描 `音乐` 目录或自选文件夹），
@@ -107,7 +117,7 @@ release APK 由作者的自签名密钥构建（证书主体 `CN=HexNC`）；要
 with SPI decoders); both share the same data and UI sources.
 
 Download the installers from [Releases](https://github.com/AzoeNineCase/HexNC/releases)
-(`HexNC-1.2.0-release.apk`, `HexNC-1.2.0-debug.apk`, `HexNC-1.2.0.msi`).
+(`HexNC-1.2.1-release.apk`, `HexNC-1.2.1-debug.apk`, `HexNC-1.2.1.msi`).
 
 Highlights: three sign-in routes (QR / phone+password / cookie), playlist sync including **favourited
 NetEase albums** (imported on demand from the “NetEase albums” section), an on-disk stream cache, local

@@ -343,20 +343,40 @@ class PlaybackController(
         } else if (resolved.dsdSkipped > 0) {
             postMessage(MESSAGE_PLAYBACK_DSD)
         }
-        // Map the requested start position onto the filtered list: count how many of the songs
-        // before it were dropped so the user still lands on the track they tapped.
-        val target = songs.getOrNull(startIndex.coerceIn(0, songs.lastIndex))
-        val offset = if (target == null) 0 else resolved.items.indexOfFirst { it.first.id == target.id }
-        val start = if (offset >= 0) offset else 0
+        // Land on the nearest track that survived filtering. The old fallback was 0, which is why
+        // tapping a track that could not be played started the queue from the top instead.
+        val requested = startIndex.coerceIn(0, songs.lastIndex)
+        val playableIds = resolved.items.mapTo(HashSet()) { it.first.id }
+        val survivingId = QueueStart.nearestSurvivingId(songs, requested, playableIds)
+        val start = if (survivingId == null) -1 else resolved.items.indexOfFirst { it.first.id == survivingId }
 
         queue = resolved.items.map { it.first }
         _queueFlow.value = queue
 
+        if (start < 0) {
+            postMessage(MESSAGE_NO_PLAYABLE)
+            return
+        }
         val media = controller ?: return
         media.setMediaItems(resolved.items.map { it.second }, start, 0L)
         media.prepare()
         media.play()
         pushSnapshot()
+    }
+
+    /**
+     * Starts [songs] from the track with [songId].
+     *
+     * Screens used to hand in `indexOf(song).coerceAtLeast(0)`, which quietly turned a row that
+     * was not part of the list into "play track one". Resolving by id lets that case say so.
+     */
+    suspend fun playFrom(songs: List<Song>, songId: String) {
+        val index = songs.indexOfFirst { it.id == songId }
+        if (index < 0) {
+            postMessage(MESSAGE_NO_PLAYABLE)
+            return
+        }
+        play(songs, index)
     }
 
     /** Appends to the end of the current queue without interrupting playback. */

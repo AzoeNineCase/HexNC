@@ -374,18 +374,23 @@ class NeteaseRepository(
      * @param dropRemoved delete `netease:` playlists the account no longer has. Off by default
      *   because unlinking a subscription on the phone and losing the local copy on the next sync is
      *   almost never what the user wants.
+     * @param force re-read every playlist's track ids even when the incremental check says nothing
+     *   moved. The "sync now" button passes `true`: a user pressing it is asking for a fresh read,
+     *   not for the cheap path. The automatic launch pass keeps `false`.
      */
     suspend fun syncLibrary(
         withLyrics: Boolean = false,
         dropRemoved: Boolean = false,
+        force: Boolean = false,
         onProgress: (SyncProgress) -> Unit = {},
     ): Result<SyncReport> = syncLock.withLock {
-        syncLibraryLocked(withLyrics, dropRemoved, onProgress)
+        syncLibraryLocked(withLyrics, dropRemoved, force, onProgress)
     }
 
     private suspend fun syncLibraryLocked(
         withLyrics: Boolean,
         dropRemoved: Boolean,
+        force: Boolean,
         onProgress: (SyncProgress) -> Unit,
     ): Result<SyncReport> = withContext(Dispatchers.IO) {
         runCatching {
@@ -402,31 +407,28 @@ class NeteaseRepository(
 
             // ---- playlists -------------------------------------------------
             val now = System.currentTimeMillis()
-            val mapped = remote.map { it.toPlaylist(now) }
-            playlists.upsertAll(mapped)
+            // Snapshot *before* writing anything. The incremental check compares a stored row with
+            // the remote one, and the upsert below stamps `syncedAt` and the remote `trackCount`,
+            // so reading the table afterwards always looked up to date. That ordering bug is what
+            // made a playlist's new songs invisible until the app's data was cleared.
+            val before = playlists.bySource(PlaylistSource.NETEASE)
+                .mapNotNull { stored -> stored.neteaseId?.let { it to stored } }
+                .toMap()
 
-            val removed = if (dropRemoved) {
-                onProgress(SyncProgress(SyncPhase.CLEANUP, 0, 1))
-                val dropped = playlists.deleteNeteaseNotIn(remote.map { it.id }, emptySet())
-                onProgress(SyncProgress(SyncPhase.CLEANUP, 1, 1))
-                dropped.size
-            } else {
-                0
-            }
-
-            // ---- track ids -------------------------------------------------
+            // ---- which playlists actually need a detail read ----------------
             // `/api/user/playlist` lists the playlists but carries no usable track data: every
             // entry has `tracks: null` and no `trackIds` key at all, so the ids have to be fetched
             // per playlist. `trackIds` on `/api/v6/playlist/detail` is complete and ordered.
-            // ---- which playlists actually need a detail read ----------------
-            // An unchanged `trackCount` is the cheap signal that nothing was added or removed
-            // server-side. Re-reading every playlist's ids on every launch is what made the old
-            // "sync" feel like a full download; the incremental pass touches only what moved.
-            val unchanged = remote.filter { nc ->
-                val stored = playlists.byNeteaseId(nc.id)
-                stored != null && nc.trackCount > 0 && stored.trackCount == nc.trackCount &&
-                    stored.syncedAt > 0
-            }.map { it.id }.toHashSet()
+            // Re-reading every playlist on every launch is what made the old "sync" feel like a
+            // full download; the incremental pass touches only what moved.
+            val needDetail = if (force) {
+                remote.map { it.id }.toHashSet()
+            } else {
+                remote.filter { PlaylistSyncPolicy.needsDetail(it, before[it.id], now) }
+                    .map { it.id }
+                    .toHashSet()
+            }
+            val unchanged = remote.filterNot { it.id in needDetail }.map { it.id }.toHashSet()
 
             val perPlaylistIds = LinkedHashMap<Long, List<Long>>(remote.size)
             val partial = HashSet<Long>()
@@ -456,6 +458,31 @@ class NeteaseRepository(
                     perPlaylistIds[nc.id] = ids
                 }
                 onProgress(SyncProgress(SyncPhase.PLAYLISTS, index + 1, remote.size, nc.name))
+            }
+
+            // ---- persist the listing ---------------------------------------
+            // Written only now, after the detail reads: a row that claims the current track count
+            // before its ids have been fetched is exactly what made the next pass skip it.
+            // `syncedAt` is carried over from the snapshot, because it means "when its ids were
+            // last reconciled" — stamping `now` here would reset that clock on every launch and
+            // break the stale/periodic-refresh rules in [PlaylistSyncPolicy].
+            val mapped = remote.map { nc ->
+                val stored = before[nc.id]
+                nc.toPlaylist(now).copy(
+                    createdAt = stored?.createdAt ?: now,
+                    updatedAt = nc.updateTime.takeIf { it > 0L } ?: stored?.updatedAt ?: now,
+                    syncedAt = stored?.syncedAt ?: 0L,
+                )
+            }
+            playlists.upsertAll(mapped)
+
+            val removed = if (dropRemoved) {
+                onProgress(SyncProgress(SyncPhase.CLEANUP, 0, 1))
+                val dropped = playlists.deleteNeteaseNotIn(remote.map { it.id }, emptySet())
+                onProgress(SyncProgress(SyncPhase.CLEANUP, 1, 1))
+                dropped.size
+            } else {
+                0
             }
 
             // ---- tracks ----------------------------------------------------

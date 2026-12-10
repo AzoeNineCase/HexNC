@@ -194,7 +194,7 @@ fun PlaylistDetailScreen(
                             container.playback.play(songs, songs.indices.random())
                         }
                     },
-                    onClickIndex = { index -> scope.launch { container.playback.play(songs, index) } },
+                    onClickSong = { tapped -> scope.launch { container.playback.playFrom(songs, tapped.id) } },
                     onLongClick = { song ->
                         actionsSong = song
                         showActions = true
@@ -397,7 +397,7 @@ fun AlbumDetailScreen(
                             container.playback.play(songs, songs.indices.random())
                         }
                     },
-                    onClickIndex = { index -> scope.launch { container.playback.play(songs, index) } },
+                    onClickSong = { tapped -> scope.launch { container.playback.playFrom(songs, tapped.id) } },
                     onLongClick = { song ->
                         actionsSong = song
                         showActions = true
@@ -504,7 +504,7 @@ fun ArtistDetailScreen(
                             container.playback.play(songs, songs.indices.random())
                         }
                     },
-                    onClickIndex = { index -> scope.launch { container.playback.play(songs, index) } },
+                    onClickSong = { tapped -> scope.launch { container.playback.playFrom(songs, tapped.id) } },
                     onLongClick = { song ->
                         actionsSong = song
                         showActions = true
@@ -552,7 +552,7 @@ private fun SongCollection(
     header: @Composable () -> Unit,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
-    onClickIndex: (Int) -> Unit,
+    onClickSong: (Song) -> Unit,
     onLongClick: (Song) -> Unit,
     albums: List<NcAlbum> = emptyList(),
     albumsLoading: Boolean = false,
@@ -604,7 +604,7 @@ private fun SongCollection(
             SongRow(
                 song = song,
                 strings = strings,
-                onClick = { onClickIndex(songs.indexOf(song).coerceAtLeast(0)) },
+                onClick = { onClickSong(song) },
                 onLongClick = { onLongClick(song) },
             )
         }

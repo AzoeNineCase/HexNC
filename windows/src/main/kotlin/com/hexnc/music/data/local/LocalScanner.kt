@@ -85,10 +85,86 @@ class LocalScanner(private val context: Context) {
         val found = HashMap<String, String>()
         songs.forEach { song ->
             val path = song.localPath?.takeIf { it.isNotBlank() } ?: return@forEach
-            readSiblingLyric(path)?.let { found[song.id] = it }
+            lyricsBeside(path, song.title, song.artist)?.let { found[song.id] = it }
         }
         found
     }
+
+    /**
+     * The whole matching ladder for one already-imported track, in priority order.
+     *
+     * A collection does not have to name its sheets after the audio file. Three layouts turn up
+     * often enough that "no lyrics" is the wrong answer for them:
+     *
+     *  1. the sidecar next to the audio, under any capitalisation of `.lrc` (the common case);
+     *  2. the sheet named after the *tag*, i.e. `Artist - Title.lrc` beside `01 - Title.flac`;
+     *  3. a `lyrics/` folder next to the album (or next to its parent), holding flat sheets named
+     *     after either the file or the title.
+     *
+     * A normalised comparison (case, punctuation and full-width brackets folded away) is the last
+     * resort, for the `Title（TV size）.lrc` spelling. It only accepts an *equal* normalised stem, so
+     * it cannot pair the wrong sheet of a twelve-track album.
+     */
+    private fun lyricsBeside(path: String, title: String, artist: String): String? {
+        val file = File(path)
+        val parent = file.parentFile ?: return null
+        val stem = file.name.substringBeforeLast('.', file.name).takeIf { it.isNotBlank() } ?: return null
+        val names = buildList {
+            add(stem)
+            if (title.isNotBlank() && !title.equals(stem, ignoreCase = true)) add(title)
+            if (artist.isNotBlank() && title.isNotBlank()) add("$artist - $title")
+        }
+        val dirs = listOfNotNull(
+            parent,
+            File(parent, "lyrics"),
+            File(parent, "Lyrics"),
+            parent.parentFile?.let { File(it, "lyrics") },
+            parent.parentFile?.let { File(it, "Lyrics") },
+        )
+        dirs.forEach { dir ->
+            names.forEach { name ->
+                readSheet(dir, name)?.let { return it }
+            }
+            if (title.isNotBlank()) {
+                fuzzySheet(dir, listOf(stem, title, "$artist - $title"))?.let { return it }
+            }
+        }
+        return null
+    }
+
+    /** Reads `name.lrc` out of [dir], trying the usual suffix spellings and a case-insensitive listing. */
+    private fun readSheet(dir: File, name: String): String? {
+        val stem = name.trim()
+        if (stem.isBlank()) return null
+        val candidate = LYRIC_EXTENSION_SPELLINGS
+            .asSequence()
+            .map { File(dir, "$stem$it") }
+            .firstOrNull { candidate -> runCatching { candidate.isFile && candidate.canRead() }.getOrDefault(false) }
+            ?: lyricSiblingByListing(dir, stem)
+            ?: return null
+        return readSheetText(candidate)
+    }
+
+    private fun readSheetText(file: File): String? = runCatching { decodeLyricBytes(file.readBytes()) }
+        .getOrNull()
+        ?.takeIf { it.isNotBlank() }
+
+    /** Last resort: the directory's `stems` compared with punctuation and case folded away. */
+    private fun fuzzySheet(dir: File, stems: List<String>): String? {
+        val wanted = stems.map { normaliseName(it) }.filter { it.isNotBlank() }.toSet()
+        if (wanted.isEmpty()) return null
+        val listing = runCatching { dir.listFiles() }.getOrNull() ?: return null
+        val match = listing.firstOrNull { candidate ->
+            candidate.isFile &&
+                candidate.name.substringAfterLast('.', "").equals("lrc", ignoreCase = true) &&
+                normaliseName(candidate.name.substringBeforeLast('.')) in wanted
+        } ?: return null
+        return readSheetText(match)
+    }
+
+    /** `"Astronomia（TV size）"` and `"astronomia tv size"` have to compare equal. */
+    private fun normaliseName(name: String): String =
+        name.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
 
     /**
      * `C:\Music\a.mp3` → the text of `C:\Music\a.lrc`, trying the common spellings of the suffix.

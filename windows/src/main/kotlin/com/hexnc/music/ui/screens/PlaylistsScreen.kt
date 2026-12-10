@@ -110,7 +110,10 @@ fun PlaylistsScreen(
         scope.launch {
             syncing = true
             syncLine = strings.syncing
-            val result = container.netease.syncLibrary(withLyrics = false) { progress ->
+            // `force = true`: pressing "sync now" is an explicit request for fresh track ids, so it
+            // must not take the incremental path that skips playlists whose cheap signals look
+            // unchanged. The silent launch pass keeps the incremental behaviour.
+            val result = container.netease.syncLibrary(withLyrics = false, force = true) { progress ->
                 syncLine = "${strings.syncing} ${progress.done}/${progress.total}"
             }
             syncing = false

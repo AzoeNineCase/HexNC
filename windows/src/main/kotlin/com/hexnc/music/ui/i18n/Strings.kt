@@ -315,6 +315,13 @@ class Strings(val language: Language) {
     val signedOut get() = p("已退出登录", "Signed out")
     val uid get() = p("用户 ID", "User ID")
 
+    val developer get() = p("开发者", "Developer")
+    val pcmExport get() = p("导出当前播放 PCM", "Export the playing PCM")
+    val pcmExportHint get() = p(
+        "调试用：把设备实际收到的 PCM 写成 WAV，保存在应用数据目录的 pcm 文件夹，一曲一个文件。",
+        "Debug only: writes the PCM the device actually receives as a WAV in the pcm folder of the app data directory, one file per track.",
+    )
+
     val about get() = p("关于", "About")
     val version get() = p("版本", "Version")
     val disclaimer get() = p("免责声明", "Disclaimer")

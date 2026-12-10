@@ -36,6 +36,17 @@ HexNC 是一个 Android 音乐播放器：它把**网易云歌单同步到本地
 | 搜索 | 歌曲、专辑、艺术家、歌单四类搜索；点按即可把网易云内容导入本地并播放。**艺术家详情页除了本地已导入的歌曲，还会另列该艺术家在网易云发布的专辑**（按 id 走 `/api/artist/albums`，没有 id 时退回专辑搜索并按名字过滤），点按即导入整张专辑 |
 | 界面 | 迷你播放条、**播放详情页**（右上角四个动作：歌词、队列、**歌曲信息**、**播放选项**；歌曲信息面板列出该曲的专辑、艺术家、音轨、时长、来源、**服务端实际授予的音质**、真实容器格式、文件大小、是否有歌词、添加时间与文件路径，播放页本身不再挂音质胶囊；播放选项面板里有**沉浸模式**入口与静音切换，Android 不显示音量滑杆，走硬件音量键）、播放队列面板；歌词就长在播放详情页里——宽窗口（≥900 dp）左封面与控制、右歌词分栏，窄窗口上下分区（0.56 / 0.44），不再需要切换显示；顶部标签在宽窗口（≥840 dp）换成左侧 `NavigationRail`，列表在超宽窗口下限制到 1120 dp 阅读宽度并居中，播放详情页的宽布局也按同一宽度居中，两处内容列因此对齐；歌曲行与歌单行右侧有常驻 `⋮`（等价于长按）操作入口，行本身改成**扁平行 + 一条内缩的发丝分隔线**（更像原版网易云 / 椒盐音乐，而不是一张张圆角卡片），行高 64 dp、封面 48 dp、圆角 10 dp，尺寸 / 圆角 / 字阶 / 动效时长集中在 `ui/theme/Tokens.kt`（`Spacing` / `Radii` / `RowMetrics` / `TypeScale` / `Motion`），与 Windows 版逐字节相同；**播放详情页改成沉浸式**——同一张封面模糊 72 dp 作背景、压两层主题渐变保证对比度，换歌 320 ms `Crossfade`；封面随窗口缩放（宽布局 380 dp，窄布局取 62% 宽度且封顶 320 dp，原来是固定 268 dp）；**进度条沉到内容区最底部**（3 dp 高、两端 2 dp 圆角，上方一行等宽时间，拖动只更新显示、松手才 seek）；另有全屏**沉浸模式**（`⋮` → 沉浸模式）：只留封面与歌词，封面在上、滚动歌词在下，顶栏与传输控制隐去，轻点封面退出；列表加载改成 **7 行骨架屏 + 1200 ms 微光**而不是转圈；迷你播放条进度线 3 dp → 2 dp、封面作 20% 透明度模糊底、时间用等宽数字（`tnum`）避免每秒横移；**整体配色降饱和、加灰度**——九套主题（新增「莫奈」「毛玻璃」「暗色纯黑白」，后两者分别带 `glassy` 与 `alwaysDark`，纯黑白主题无视浅色模式）的 accent / deep / glow / blush 全部经过 `AuroraTheme.soft*`（`soften()`：按 Rec.601 亮度去饱和 34%，再与 `#7C8290` 混 10%），方案、渐变、封面占位图都只读这四个入口 |
 
+### 1.2.1 更新（第二轮任务书 T1–T7）
+
+- **队列起播（T1）**：点第 7 首真的从第 7 首开始。旧实现过滤掉不可播放的曲目后用 id 反查位置，目标被过滤时静默回到第 0 首；现在 `QueueStart.nearestSurvivingId()` 先向后、再向前找第一首仍可播放的曲目，全被过滤时提示「不可播放」。UI 全部改按 **id** 起播（`playFrom(songs, songId)`）。队列面板 62% 高度、打开即滚到当前曲、手动滚动后 3 秒不抢滚动条，并加了 `navigationBarsPadding()`。
+- **歌单同步（T2）**：旧逻辑先写库再拿库里的 `trackCount` 跟远端比，两者恒等，首次同步后永不重取详情。现在先取快照，`PlaylistSyncPolicy` 按「未镜像 / 超 10 分钟 / updateTime 变 / trackCount 变 / 满 7 天」判定，详情取完才写库并保留时间戳；手动同步强制全量。
+- **侧边栏（T4）**：折叠状态存进偏好设置并通过 `LocalNavigationRailState` 下发到每个页面的 `HexScaffold`，跨 840 dp 阈值重建不再回弹。Android 的 rail 只在宽窗口出现，折叠状态同样持久化。
+- **DSD 底噪（T5）**：新增 `DsdAudioFilter`（Kaiser 窗 sinc，通带 20 kHz、24 kHz 起阻带，设计 110 dB），滤掉 DSD 解码后一直保留的 20–44.1 kHz 噪声整形区；半带抽头 15 → 47、窗改 Kaiser β=10。实测 88.2 kHz / 176.4 kHz 下 24 kHz 以后均 ≤ −100 dB。桌面端另有一个默认关闭的「导出当前播放 PCM」调试开关，Android 因播放走 media3、没有可插入的 `AudioTrack.write` 点而不提供。
+- **本地歌词（T6）**：除同目录同名 `.lrc` 外，现在能配 `Artist - Title.lrc`、`lyrics/` 子目录、以及 `Title（TV size）.lrc` 这类标点差异（归一化后相等才接受，避免同专辑串歌）；SAF 树索引同样加了归一化兜底。
+- **唱片（T7）**：播放页封面可长按在**旋转黑胶 / 静态黑胶 / 方形封面**之间切换，12 秒一圈，`withFrameNanos` + `graphicsLayer` 驱动、不重组，暂停不清零；黑胶 `#121316`、封面占盘径 0.52、中心孔 10 dp。
+- **设计令牌与取色（T3）**：新增 `ui/design/Tokens.kt`（Space / Radius / Elevation / Type / Alpha / Motion），`ui/theme/Tokens.kt` 改为薄别名；播放页背景从封面取色（12³ 直方图 + OKLCH 亮度夹取，强调色对背景 ≥ 3:1、正文 4.5:1），切歌 400 ms 过渡，取色失败回落主题 accent。
+- 版本号 1.2.0 → **1.2.1**（versionCode **5**）；单元测试 248 → **279 个（30 个测试类）**，仍 0 失败。
+
 ### 自设计图标
 
 `ic_launcher_foreground.xml` 是手绘矢量图，2026-11 重新设计成**实心六边形瓷砖**：深色背景上铺一块尖顶六边形，
@@ -48,11 +59,11 @@ Windows 端使用同一张图（`packaging/windows/hexnc.ico` + `src/main/resour
 ### 安装
 
 ```
-HexNC-1.2.0-release.apk     ← 推荐：使用自带签名密钥签名，可直接安装
-HexNC-1.2.0-debug.apk       ← 调试版（包名带 .debug 后缀，可与正式版共存）
+HexNC-1.2.1-release.apk     ← 推荐：使用自带签名密钥签名，可直接安装
+HexNC-1.2.1-debug.apk       ← 调试版（包名带 .debug 后缀，可与正式版共存）
 ```
 
-`adb install -r HexNC-1.2.0-release.apk`，或直接把 APK 传到手机上点击安装。
+`adb install -r HexNC-1.2.1-release.apk`，或直接把 APK 传到手机上点击安装。
 
 ### 构建
 
@@ -92,7 +103,7 @@ gradle :app:assembleRelease
 D:\AI Project\.toolchain\build.cmd :app:testDebugUnitTest
 ```
 
-共 **248 个测试 / 25 个测试类，全部通过**：
+共 **279 个测试 / 30 个测试类，全部通过**：
 
 | 测试类 | 数量 | 覆盖内容 |
 | --- | --- | --- |
@@ -218,14 +229,25 @@ icons; `@color/ic_launcher_background` is the plate colour `#0E111B` around the 
 the same artwork (`packaging/windows/hexnc.ico` plus `src/main/resources/hexnc.png`), so the two
 platforms carry identical icons.
 
+### 1.2.1 changes (second-round task book T1–T7)
+
+- **The queue starts on the tapped track (T1).** Filtering unplayable entries and then re-looking the target up by id silently fell back to "track 1" whenever the target was filtered out; `QueueStart.nearestSurvivingId()` now walks forward, then backward, to the first track that can still play, and every call site starts by **id** (`playFrom`). The queue sheet opens at 62 % height, scrolls to the current track, stops following for 3 s after a manual scroll, and pads for the navigation bar.
+- **Playlist sync (T2).** The stored `trackCount` was compared with the remote one *after* writing the remote listing, so the two could never differ and details were never fetched again. A snapshot is taken before writing now, and `PlaylistSyncPolicy` decides between "not mirrored / 10 minutes stale / updateTime changed / trackCount changed / full resync after 7 days"; a manual sync forces a full pass.
+- **Side rail (T4).** The collapsed state is stored in preferences and provided through `LocalNavigationRailState`, so crossing the 840 dp threshold no longer expands it again.
+- **DSD hiss (T5).** New `DsdAudioFilter` (Kaiser-window sinc, 20 kHz pass, 24 kHz stop, 110 dB design) drops the 20–44.1 kHz noise-shaping band, and the half-band kernel went from 15 to 47 taps with a Kaiser window; measured attenuation from 24 kHz is −100 dB or better. The "export the playing PCM" debug switch is desktop-only, because playback here runs through media3 and offers no `AudioTrack.write` hook to tee.
+- **Local lyrics (T6).** `LocalScanner` pairs `Artist - Title.lrc`, sheets in a `lyrics/` folder, and decorated titles (normalised comparison is the only fuzzy step), and the SAF tree index gets the same fallback.
+- **Spinning disc (T7).** Long-press the artwork on the player page to cycle spinning vinyl / static vinyl / square cover; one turn per 12 s, driven by `withFrameNanos` and read inside `graphicsLayer` so drawing invalidates without recomposition.
+- **Tokens and a cover-derived accent (T3).** `ui/design/Tokens.kt` is the single scale with `ui/theme/Tokens.kt` as a thin alias, and the player backdrop takes an OKLCH-clamped accent from the artwork (≥ 3:1 against the field, body copy 4.5:1), crossfading over 400 ms.
+- Version 1.2.0 → **1.2.1** (versionCode **5**); tests grew from 248 to **279 (30 classes)**, still zero failures.
+
 ### Install
 
 ```
-HexNC-1.2.0-release.apk     ← recommended; signed and directly installable
-HexNC-1.2.0-debug.apk       ← debug build (package id ends in .debug, installs side by side)
+HexNC-1.2.1-release.apk     ← recommended; signed and directly installable
+HexNC-1.2.1-debug.apk       ← debug build (package id ends in .debug, installs side by side)
 ```
 
-`adb install -r HexNC-1.2.0-release.apk`, or copy the APK to the phone and tap it.
+`adb install -r HexNC-1.2.1-release.apk`, or copy the APK to the phone and tap it.
 
 ### Build
 

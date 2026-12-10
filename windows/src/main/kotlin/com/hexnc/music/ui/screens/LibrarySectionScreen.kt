@@ -104,8 +104,8 @@ fun LibrarySectionScreen(
     // picker rather than a placeholder snackbar.
     val importLyric = rememberLyricImporter(container, strings, ::message)
 
-    fun playFrom(list: List<Song>, index: Int) {
-        scope.launch { container.playback.play(list, index) }
+    fun playFrom(list: List<Song>, song: Song) {
+        scope.launch { container.playback.playFrom(list, song.id) }
     }
 
     val title = when (section) {
@@ -179,7 +179,7 @@ fun LibrarySectionScreen(
                     SongRow(
                         song = song,
                         strings = strings,
-                        onClick = { playFrom(songs, songs.indexOf(song).coerceAtLeast(0)) },
+                        onClick = { playFrom(songs, song) },
                         onLongClick = {
                             actionsSong = song
                             showActions = true

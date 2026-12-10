@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.io.File
+import com.hexnc.music.playback.PcmDump
 
 /**
  * The single object graph for the process.
@@ -45,6 +46,12 @@ class AppContainer(context: Context) {
     val database: HexNCDatabase = HexNCDatabase(app)
     val settings: SettingsStore = SettingsStore(app)
     val covers: CoverStore = CoverStore(app)
+
+    init {
+        // The debug PCM capture writes next to the database, which is the one folder the app owns on
+        // both platforms; it stays empty unless the developer switch is on.
+        PcmDump.configure(File(app.filesDir, "pcm"))
+    }
 
     private val songDao = SongDao(database)
     private val playlistDao = PlaylistDao(database)
@@ -106,3 +113,4 @@ class AppContainer(context: Context) {
         settings.close()
     }
 }
+

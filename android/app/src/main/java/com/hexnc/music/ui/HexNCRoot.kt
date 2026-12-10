@@ -10,10 +10,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,12 +57,14 @@ import com.hexnc.music.ui.screens.SettingsScreen
 import com.hexnc.music.ui.screens.SignInScreen
 import com.hexnc.music.ui.theme.AuroraTheme
 import com.hexnc.music.ui.theme.HexNCTheme
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.NavigationRail
 import top.yukonga.miuix.kmp.basic.NavigationRailItem
+import top.yukonga.miuix.kmp.basic.NavigationRailState
 import top.yukonga.miuix.kmp.basic.NavigationRailValue
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SnackbarHost
@@ -105,6 +108,33 @@ fun HexNCRoot(container: AppContainer) {
             val session by container.netease.session.collectAsStateWithLifecycle()
             val downloadState by container.downloads.state.collectAsStateWithLifecycle()
             var showDownloads by remember { mutableStateOf(false) }
+
+            // The rail lives above the wide/narrow split on purpose. It used to be remembered
+            // inside HexNavigationRail, which only exists while the window is wide — so crossing
+            // the 840 dp threshold (or switching tabs, since every tab builds its own shell) built
+            // a fresh state and the collapse snapped back to expanded. It is persisted as well,
+            // because a collapsed rail should still be collapsed after a relaunch.
+            val railState = rememberNavigationRailState(
+                if (settings.railExpanded) {
+                    NavigationRailValue.Expanded
+                } else {
+                    NavigationRailValue.Collapsed
+                }
+            )
+            LaunchedEffect(settings.railExpanded) {
+                if (settings.railExpanded) railState.expand() else railState.collapse()
+            }
+            // The rail's own collapse control writes straight into its state object, so the store
+            // is fed from the state instead of the other way round.
+            LaunchedEffect(railState) {
+                snapshotFlow { railState.isExpanded }
+                    .distinctUntilChanged()
+                    .collect { expanded ->
+                        if (container.settings.current.railExpanded != expanded) {
+                            container.settings.setRailExpanded(expanded)
+                        }
+                    }
+            }
 
             // Signing in must actually bring the account's library in — the liked playlist, the user's own
             // playlists and the subscribed ones — instead of leaving an empty list until the refresh
@@ -172,41 +202,45 @@ fun HexNCRoot(container: AppContainer) {
                 if (backStack.size > 1) backStack.removeLastOrNull()
             }
 
-            NavDisplay(backStack = backStack, onBack = goBack) {
-                entry<Route.Home> {
-                    LibraryScreen(container, snackbarHostState, navigate)
+            // Every screen builds its own HexScaffold, so the rail state is provided from here
+            // rather than remembered per screen: that is what keeps a collapse from snapping back.
+            CompositionLocalProvider(LocalNavigationRailState provides railState) {
+                    NavDisplay(backStack = backStack, onBack = goBack) {
+                    entry<Route.Home> {
+                        LibraryScreen(container, snackbarHostState, navigate)
+                    }
+                    entry<Route.Playlists> {
+                        PlaylistsScreen(container, snackbarHostState, navigate)
+                    }
+                    entry<Route.Search> {
+                        SearchScreen(container, snackbarHostState, navigate)
+                    }
+                    entry<Route.Settings> {
+                        SettingsScreen(container, snackbarHostState, navigate)
+                    }
+                    entry<Route.PlaylistDetail> { route ->
+                        PlaylistDetailScreen(container, route.playlistId, snackbarHostState, navigate, goBack)
+                    }
+                    entry<Route.AlbumDetail> { route ->
+                        AlbumDetailScreen(container, route.album, route.artist, snackbarHostState, navigate, goBack)
+                    }
+                    entry<Route.ArtistDetail> { route ->
+                        ArtistDetailScreen(container, route.artist, route.neteaseArtistId, snackbarHostState, navigate, goBack)
+                    }
+                    entry<Route.LibrarySection> { route ->
+                        LibrarySectionScreen(container, route.section, snackbarHostState, navigate, goBack)
+                    }
+                    entry<Route.NeteaseAlbums> {
+                        NeteaseAlbumsScreen(container, snackbarHostState, navigate, goBack)
+                    }
+                    entry<Route.SignIn> {
+                        SignInScreen(container, snackbarHostState, goBack)
+                    }
+                        entry<Route.NowPlaying> {
+                            NowPlayingScreen(container, goBack)
+                        }
+                    }
                 }
-                entry<Route.Playlists> {
-                    PlaylistsScreen(container, snackbarHostState, navigate)
-                }
-                entry<Route.Search> {
-                    SearchScreen(container, snackbarHostState, navigate)
-                }
-                entry<Route.Settings> {
-                    SettingsScreen(container, snackbarHostState, navigate)
-                }
-                entry<Route.PlaylistDetail> { route ->
-                    PlaylistDetailScreen(container, route.playlistId, snackbarHostState, navigate, goBack)
-                }
-                entry<Route.AlbumDetail> { route ->
-                    AlbumDetailScreen(container, route.album, route.artist, snackbarHostState, navigate, goBack)
-                }
-                entry<Route.ArtistDetail> { route ->
-                    ArtistDetailScreen(container, route.artist, route.neteaseArtistId, snackbarHostState, navigate, goBack)
-                }
-                entry<Route.LibrarySection> { route ->
-                    LibrarySectionScreen(container, route.section, snackbarHostState, navigate, goBack)
-                }
-                entry<Route.NeteaseAlbums> {
-                    NeteaseAlbumsScreen(container, snackbarHostState, navigate, goBack)
-                }
-                entry<Route.SignIn> {
-                    SignInScreen(container, snackbarHostState, goBack)
-                }
-                entry<Route.NowPlaying> {
-                    NowPlayingScreen(container, goBack)
-                }
-            }
 
             DownloadSheet(
                 show = showDownloads,
@@ -244,6 +278,7 @@ fun HexScaffold(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val playback = container.playback
+    val sharedRail = LocalNavigationRailState.current
     val snapshot by playback.snapshot.collectAsStateWithLifecycle()
     val currentSong by playback.current.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -264,6 +299,7 @@ fun HexScaffold(
         if (wide) {
             Row(modifier = Modifier.fillMaxSize()) {
                 HexNavigationRail(
+                    state = sharedRail ?: rememberNavigationRailState(),
                     selectedTab = selectedTab,
                     onNavigate = onNavigate,
                     strings = strings,
@@ -320,21 +356,31 @@ fun HexScaffold(
     }
 }
 
+/**
+ * The side rail's state, provided by [HexNCRoot].
+ *
+ * Screens each build their own [HexScaffold], so anything remembered inside the rail is rebuilt
+ * on navigation. Publishing the state from the composition root keeps one instance for the whole
+ * activity. It is null only when a screen is composed on its own in a preview or a test.
+ */
+private val LocalNavigationRailState = staticCompositionLocalOf<NavigationRailState?> { null }
+
 /** Window width from which the shell trades the bottom bar for a permanent side rail. */
 private val WIDE_LAYOUT_MIN_WIDTH = 840.dp
 
 /** The wide-layout side rail: app name on top, the four destinations under it. */
 @Composable
 private fun HexNavigationRail(
+    state: NavigationRailState,
     selectedTab: Int,
     onNavigate: (Route) -> Unit,
     strings: Strings,
 ) {
     NavigationRail(
-        state = rememberNavigationRailState(NavigationRailValue.Expanded),
-        modifier = Modifier
-            .fillMaxHeight()
-            .width(216.dp),
+        state = state,
+        // No fixed width: the rail animates between its own expanded and collapsed measurements,
+        // and pinning it to 216 dp is what forced it back open every time the animation started.
+        modifier = Modifier.fillMaxHeight(),
     ) {
         Text(
             text = strings.appName,

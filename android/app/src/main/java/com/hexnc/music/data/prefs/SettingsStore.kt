@@ -74,6 +74,14 @@ data class AppSettings(
     val skipOnError: Boolean = true,
     // Library
     val lastTab: String = "library",
+    /**
+     * Whether the side rail is expanded.
+     *
+     * Stored rather than remembered in composition because the rail is rebuilt whenever the window
+     * crosses the wide-layout threshold and again on every launch: without a persisted value a
+     * collapse lasts only until the shell recomposes, which is what made the rail spring back open.
+     */
+    val railExpanded: Boolean = true,
     val recentSearches: List<String> = emptyList(),
     /**
      * Song ids, most recently played first.
@@ -147,6 +155,7 @@ class SettingsStore(context: Context) {
         autoPlayNext = prefs.getBoolean(KEY_AUTO_NEXT, true),
         skipOnError = prefs.getBoolean(KEY_SKIP_ERROR, true),
         lastTab = prefs.getString(KEY_LAST_TAB, null) ?: "library",
+        railExpanded = prefs.getBoolean(KEY_RAIL_EXPANDED, true),
         recentSearches = prefs.getString(KEY_RECENT_SEARCHES, null)
             ?.split(SEARCH_SEP)
             ?.filter { it.isNotBlank() }
@@ -220,6 +229,9 @@ class SettingsStore(context: Context) {
 
     fun setLastTab(tab: String) = mutate { putString(KEY_LAST_TAB, tab) }
 
+    /** Remembers the side rail shape so a collapse survives a resize or a relaunch. */
+    fun setRailExpanded(expanded: Boolean) = mutate { putBoolean(KEY_RAIL_EXPANDED, expanded) }
+
     fun setOnboardingDone(value: Boolean) = mutate { putBoolean(KEY_ONBOARDING, value) }
 
     fun setCookiePersisted(value: Boolean) = mutate { putBoolean(KEY_COOKIE_PERSISTED, value) }
@@ -272,6 +284,7 @@ class SettingsStore(context: Context) {
         private const val KEY_AUTO_NEXT = "auto_play_next"
         private const val KEY_SKIP_ERROR = "skip_on_error"
         private const val KEY_LAST_TAB = "last_tab"
+    private const val KEY_RAIL_EXPANDED = "rail_expanded"
         private const val KEY_RECENT_SEARCHES = "recent_searches"
         private const val KEY_RECENT_PLAYED = "recently_played"
         private const val KEY_DOWNLOAD_LEVEL = "download_level"

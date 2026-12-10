@@ -33,7 +33,7 @@
 | 音质 | 播放默认向网易云请求 **Hi-Res** 档，并在右上角 `i` 歌曲详情面板里按服务端**实际授予**的档位显示音质与真实格式（如 `FLAC · 1039 kbps`；该曲目没有无损版权时追加「无无损版权」），播放页本身不再挂胶囊——不会把 320k MP3 说成母带。输出位深不再无条件压到 16-bit：源是 24-bit 且设备接受时按 `PCM_SIGNED 24` 直通；只有必须降到 16-bit 时才加 **TPDF dither**（±1 LSB 三角噪声）而不是直接截断；源采样率与设备一致就零转换直通，否则走 **48-tap Hann 窗多相 sinc** 重采样（256 相位表，截止取两端 Nyquist 较小者）；mono 转双声道是同电平复制（不会 +3 dB 或翻倍）；输出前统一限幅，dither/重采样都不会溢出成爆音 |
 | 下载 | 网易云歌曲可下载为**真实文件**：单曲行菜单里有「下载」，歌单 / 专辑 / 歌手页有「全部下载」。下载音质默认也是 **Hi-Res**，取到的是该曲目与账号允许的最高档；**按服务端实际返回的容器决定扩展名**（返回 FLAC 就存 `.flac`，绝不把 flac 改名成 mp3）。MP3 写 ID3v2.3 标签（标题 / 艺术家 / 专辑 / 音轨号 / 碟号 / 年份 / 内嵌封面，UTF-16 文本帧），FLAC 写原生 Vorbis comment + PICTURE 块（音频帧逐字节不变，padding 足够时文件大小都不变），同名 `.lrc` 歌词一并写出；无版权或该音质不可用时给出明确原因而不是留个空文件；同批重名自动加 `(2)`，已存在的文件会跳过；下载中断只留 `.part` 并被清理 |
 | 格式支持 | 扫描器收 14 种扩展名，但**能不能解码是要被检查的**：mp3 / flac / wav / ogg / m4a / aac / alac / ape / dsf / dff 由内置 SPI 解码；opus / wma 与 DST 压缩的 DSD 在桌面端确实没有解码器，这类歌曲在列表里带「不支持」徽标、点播时给出明确提示，而不是播到一半抛一个笼统的解码错误。判断方式是「文件头魔数 + 扩展名」并带 512 条 LRU 缓存（`DecodeCapability`），因此改了扩展名的 opus、藏在 `.ogg` 里的 opus、无扩展名的 ASF 都能认出来。完整矩阵见 [`format-matrix.md`](format-matrix.md) |
-| 界面 | Miuix 0.9.4 + 极光渐变主题，深色 / 浅色 / AMOLED、动态取色、跟随封面取色；共 **九套主题**，除原有六套外新增 **莫奈 / 毛玻璃 / 暗色纯黑白**（后两者分别带 `glassy` 与 `alwaysDark` 标记）；**整体降饱和、加入灰度**——每套主题的 accent / deep / glow / blush 都只经过 `AuroraTheme.soft*`（`soften()`：按 Rec.601 亮度去饱和 34%，再与 `#7C8290` 混 10%），配色方案、渐变与封面占位图都读这四个入口。列表改成**扁平行 + 细分割线**（封面 48 dp、圆角 10 dp、行高 64 dp、底色透明），更接近椒盐音乐与网易云原版的列表观感；尺寸、圆角、字阶与动效时长集中在新加的 `ui/theme/Tokens.kt`（`Spacing` / `Radii` / `RowMetrics` / `TypeScale` / `Motion`），改一处就两端一致 |
+| 界面 | Miuix 0.9.4 + 极光渐变主题，深色 / 浅色 / AMOLED、动态取色、跟随封面取色；共 **九套主题**，除原有六套外新增 **莫奈 / 毛玻璃 / 暗色纯黑白**（后两者分别带 `glassy` 与 `alwaysDark` 标记）；**整体降饱和、加入灰度**——每套主题的 accent / deep / glow / blush 都只经过 `AuroraTheme.soft*`（`soften()`：按 Rec.601 亮度去饱和 34%，再与 `#7C8290` 混 10%），配色方案、渐变与封面占位图都读这四个入口。列表改成**扁平行 + 细分割线**（封面 48 dp、圆角 10 dp、行高 64 dp、底色透明），更接近椒盐音乐与网易云原版的列表观感；尺寸、圆角、字阶与动效时长的唯一来源是 `ui/design/Tokens.kt`（`Space` / `Radius` / `Elevation` / `Type` / `Alpha` / `Motion`），旧的 `ui/theme/Tokens.kt` 只是它的薄别名（`Spacing` / `Radii` / `RowMetrics` / `TypeScale` / `Motion`），改一处就两端一致 |
 
 ### 桌面端优化
 
@@ -60,6 +60,17 @@
 - **能覆盖安装、也能卸载**：安装包每次构建换一个 ProductCode（jpackage 原来只按包名 + 版本推导，重建的 1.0.0 会带着已安装那个 1.0.0 的同一份 ProductCode，于是 `msiexec /i` 返回 0 却什么都不换），所以现在把新 MSI 装到旧版上会先删后装、只留一个「应用」条目；开始菜单里也多了一个「Uninstall HexNC」。细节与实测记录见「Windows 安装、覆盖安装与卸载」。
 - **自带图标**：桌面端此前**根本没有 .ico**——jpackage 与 `Window` 都没配图标，所以任务栏、Alt-Tab 与窗口一直显示 Java 的咖啡杯。现在 `packaging\windows\hexnc.ico`（16/20/24/32/40/48/64/128/256 九种尺寸）由 `iconFile` 交给 jpackage 编进 `HexNC.exe`，窗口本身用 `src\main\resources\hexnc.png`（`Main.appIcon()`）设为 `Window(icon = …)`，两处是同一张图，并且和 Android 的启动器图标完全一致。加载失败只返回 `null`，不会拦住启动。
 
+### 1.2.1 更新（第二轮任务书 T1–T7）
+
+- **队列起播（T1）**：点第 7 首要真的从第 7 首开始。旧实现先把不可播放的曲目过滤掉、再用 id 反查位置，目标被过滤时静默回到第 0 首；现在由 `QueueStart.nearestSurvivingId()` 先向后、再向前找第一首仍可播放的曲目，全被过滤时给出「不可播放」提示而不是假装从头开始。UI 全部改为按 **id** 起播（`playFrom(songs, songId)`），不再有 `indexOf(...).coerceAtLeast(0)`。队列面板同时改成 62% 高度、打开即滚到当前曲、手动滚动后 3 秒内不抢滚动条（`QUEUE_FOLLOW_RESUME_MS`）。
+- **歌单同步（T2）**：旧逻辑先把远端 listing 写库再拿它跟远端比 `trackCount`，两者恒等，于是首次同步之后永不重取详情，新加的歌永远进不来。现在同步前先取快照，由 `PlaylistSyncPolicy` 判定「未镜像 / 超 10 分钟 / updateTime 变 / trackCount 变 / 满 7 天」才取详情，取完才写库并保留时间戳；手动同步强制全量。真实账号实测：16 个歌单里只有「我喜欢的音乐」需要重取——正是远端 431、本地 424 的那一个。
+- **侧边栏（T4）**：折叠状态存进偏好设置，并通过 `LocalNavigationRailState` 下发到每个页面自己的 `HexScaffold`；跨 840 dp 阈值重建窗口不再回弹，rail 上写死的 `216.dp` 已删除。
+- **DSD 底噪（T5）**：新增 `DsdAudioFilter`（Kaiser 窗 sinc，通带 20 kHz、24 kHz 起阻带，设计 110 dB），把 DSD 解码链一直保留下来的 20–44.1 kHz 噪声整形区真正滤掉；半带抽头 15 → 47、窗改 Kaiser β=10。实测 88.2 kHz 与 176.4 kHz 下 24 kHz 以后均 ≤ −100 dB。设置页「开发者」分区另有一个默认关闭的**「导出当前播放 PCM」**，把设备实际接受的 PCM 落成标准 WAV，方便用 Audacity 看频谱（桌面端专属）。
+- **本地歌词（T6）**：`LocalScanner` 现在能配 `Artist - Title.lrc`（按标签命名）、`lyrics/` 子目录、以及 `Title（TV size）.lrc` 这类标点差异——候选名取文件 stem / title / "artist - title"，目录查同级与父级 `lyrics`，最后才按归一化（小写 + 仅字母数字）相等兜底，只接受归一化后完全相同的 stem，避免同专辑串歌。
+- **唱片（T7）**：播放页封面可长按在**旋转黑胶 / 静态黑胶 / 方形封面**之间切换；12 秒一圈，`withFrameNanos` + `graphicsLayer` 驱动，每帧只失效绘制不重组，暂停不清零。黑胶 `#121316`、封面占盘径 0.52、中心孔 10 dp；`LocalReduceMotion` 为真时永不旋转。`discAngle()` 有 5 个单测。
+- **设计令牌与取色（T3）**：新增 `ui/design/Tokens.kt`（Space / Radius / Elevation / Type / Alpha / Motion），旧的 `ui/theme/Tokens.kt` 改成它的薄别名，所有调用点零改动；页面动效时长 260 → 400 ms、歌词 180 → 120 ms、hero 圆角 20 → 28 dp。播放页背景改为**从封面取色**：`Palette` 用 12³ 直方图 + OKLCH 亮度夹取，强调色对背景 ≥ 3:1、正文由 `bestTextOn` 保证 4.5:1，切歌 400 ms 过渡，取色失败回落主题 accent。
+- 版本号 1.2.0 → **1.2.1**；单元测试从 294 增至 **339 个（40 个测试类）**，仍 0 失败。
+
 ### 构建与运行
 
 工具链：JDK 21、Gradle 9.8.0、Kotlin 2.4.20、Compose Multiplatform 1.12.1、Miuix 0.9.4。
@@ -72,7 +83,7 @@ cmd /c "buildwin.cmd :createDistributable" :: 生成可运行的应用目录
 cmd /c "buildwin.cmd :packageMsi"          :: 生成 MSI 安装包
 ```
 
-`createDistributable` 的产物在 `build\compose\binaries\main\app\HexNC\`（**223.5 MB**，内置完整运行时），双击其中的 `HexNC.exe` 即可运行，不需要本机装 Java；`packageMsi` 产出的安装包是 `build\compose\binaries\main\msi\HexNC-1.2.0.msi`（**108.0 MB**），也已复制一份到工程根目录。WiX 不需要自己装：插件会自行下载 `wix311-binaries.zip` 到 Gradle 缓存（第一次构建时多花几分钟），解开后在 `build\wix311\`（`candle.exe` / `light.exe`）。
+`createDistributable` 的产物在 `build\compose\binaries\main\app\HexNC\`（**223.5 MB**，内置完整运行时），双击其中的 `HexNC.exe` 即可运行，不需要本机装 Java；`packageMsi` 产出的安装包是 `build\compose\binaries\main\msi\HexNC-1.2.1.msi`（**108.0 MB**），也已复制一份到工程根目录。WiX 不需要自己装：插件会自行下载 `wix311-binaries.zip` 到 Gradle 缓存（第一次构建时多花几分钟），解开后在 `build\wix311\`（`candle.exe` / `light.exe`）。
 
 ### Windows 安装、覆盖安装与卸载
 
@@ -102,7 +113,7 @@ cmd /c "buildwin.cmd :packageMsi"          :: 生成 MSI 安装包
 
 ### 测试
 
-**294 个测试 / 32 个测试类，全部通过**（`cmd /c "buildwin.cmd :test"`，实测 0 失败 0 错误 0 跳过）：
+**339 个测试 / 40 个测试类，全部通过**（`cmd /c "buildwin.cmd :test"`，实测 0 失败 0 错误 0 跳过）：
 
 | 测试类 | 数量 |
 | --- | --- |
@@ -244,7 +255,7 @@ platform-bound pieces are rewritten. Data lives in `%APPDATA%\HexNC`.
 | Downloads | NetEase songs can be saved as **real files**: “Download” in a song's action sheet, “Download all” on playlist / album / artist pages. The download tier also defaults to **Hi-Res**, i.e. the best the track and the account allow, and the extension follows **what the server actually returned** (a FLAC is written as `.flac`, never renamed to `.mp3`). MP3 gets an ID3v2.3 tag (title / artist / album / track / disc / year / embedded JPEG cover, UTF-16 text frames); FLAC gets native Vorbis-comment and PICTURE blocks (audio frames byte-identical, file size unchanged when the original padding is large enough), and a sidecar `.lrc` is written next to it. A track with no copyright or no such tier reports the reason instead of leaving an empty file; duplicate names in one batch get `(2)`; a file that already exists is skipped; an interrupted transfer only leaves a `.part` that is cleaned up |
 | Format support | The scanner accepts 14 extensions, but **whether a file can actually be decoded is checked**: mp3 / flac / wav / ogg / m4a / aac / alac / ape / dsf / dff go through the bundled SPI decoders, while opus, WMA and DST-compressed DSD genuinely have no decoder on the desktop — such songs carry an “Unsupported” badge in lists and explain themselves when tapped instead of throwing a generic decode error mid-track. Detection is “container magic + extension” behind a 512-entry LRU (`DecodeCapability`), so a renamed opus, an opus track hidden inside `.ogg` and an extensionless ASF file are all recognised. The full matrix is in [`format-matrix.md`](format-matrix.md) |
 | Search | NetEase combined search (songs / albums / artists / playlists) plus local filtering |
-| UI | Miuix 0.9.4 with the aurora gradient theme, dark/light/AMOLED, dynamic colour, cover-seeded colour; there are **nine themes**, the original six plus **Monet / Frosted glass / Mono dark** (the latter two flagged `glassy` and `alwaysDark`); **the palette is desaturated and greyed overall** — every theme's accent / deep / glow / blush passes through `AuroraTheme.soft*` (`soften()`: Rec.601 luma desaturation by 34 %, then a 10 % mix towards `#7C8290`), and the schemes, gradients and artwork placeholders read only those four entries. Lists are **flat rows with a hairline divider** (48 dp artwork, 10 dp corner, 64 dp row height, transparent row fill), closer to Salt Player and the stock NetEase client; sizes, radii, type scale and animation durations live in the new `ui/theme/Tokens.kt` (`Spacing` / `Radii` / `RowMetrics` / `TypeScale` / `Motion`), so one edit moves both platforms together |
+| UI | Miuix 0.9.4 with the aurora gradient theme, dark/light/AMOLED, dynamic colour, cover-seeded colour; there are **nine themes**, the original six plus **Monet / Frosted glass / Mono dark** (the latter two flagged `glassy` and `alwaysDark`); **the palette is desaturated and greyed overall** — every theme's accent / deep / glow / blush passes through `AuroraTheme.soft*` (`soften()`: Rec.601 luma desaturation by 34 %, then a 10 % mix towards `#7C8290`), and the schemes, gradients and artwork placeholders read only those four entries. Lists are **flat rows with a hairline divider** (48 dp artwork, 10 dp corner, 64 dp row height, transparent row fill), closer to Salt Player and the stock NetEase client; sizes, radii, type scale and animation durations live in `ui/design/Tokens.kt` (`Space` / `Radius` / `Elevation` / `Type` / `Alpha` / `Motion`), and `ui/theme/Tokens.kt` is a thin alias over it so the old names keep working — one edit moves both platforms together |
 
 ### Desktop-specific work
 
@@ -270,6 +281,17 @@ platform-bound pieces are rewritten. Data lives in `%APPDATA%\HexNC`.
 - **A real browser for sign-in** — there is no WebView on the desktop, so sign-in opens the system browser and the session is imported by pasting the cookie — which gets 2FA, captcha and “already signed in on this PC” for free.
 - **Its own icon** — the desktop build used to have **no .ico at all**: neither jpackage nor `Window` was given one, so the taskbar, Alt-Tab and the window itself showed the generic Java cup. `packaging\windows\hexnc.ico` (nine sizes, 16 through 256) is now handed to jpackage through `iconFile`, which compiles it into `HexNC.exe`, and the window sets the same artwork from `src\main\resources\hexnc.png` via `Main.appIcon()`. Both come from one image, and that image is the Android launcher mark, so the two platforms finally match. A missing resource only returns `null`; it can never stop the app from starting.
 
+### 1.2.1 changes (second-round task book T1–T7)
+
+- **The queue starts on the tapped track (T1).** The player used to filter unplayable entries first and then look the target up again by id, so when the target was filtered out the fallback was silently "track 1". `QueueStart.nearestSurvivingId()` walks forward, then backward, to the first track that can still play, and says so when nothing can. Every call site now starts by **id** (`playFrom`). The queue sheet opens at 62 % height, scrolls to the current track, and stops following for 3 s after you scroll it by hand.
+- **Playlist sync (T2).** The old flow wrote the remote listing first and then compared the stored `trackCount` with the remote one, which can never differ — so details were never fetched again after a playlist's first sync. It now takes a snapshot before writing, and `PlaylistSyncPolicy` decides between "not mirrored / 10 minutes stale / updateTime changed / trackCount changed / full resync after 7 days"; a manual sync forces a full pass.
+- **Side rail (T4).** The collapsed state lives in preferences and is handed to every screen's `HexScaffold` through `LocalNavigationRailState`, so crossing the 840 dp threshold no longer snaps it back, and the fixed `216.dp` width that fought the rail's own animation is gone.
+- **DSD hiss (T5).** `DsdAudioFilter` (Kaiser-window sinc, 20 kHz pass, 24 kHz stop, 110 dB design) removes the 20–44.1 kHz noise-shaping band that the decimation chain used to keep; the half-band kernel went from 15 to 47 taps with a Kaiser window. Measured stopband at 24 kHz is −100 dB or better at both 88.2 kHz and 176.4 kHz. A hidden, off-by-default "export the playing PCM" switch under Developer writes standard WAVs for Audacity (desktop only, because media3 on Android exposes no `AudioTrack.write` hook).
+- **Local lyrics (T6).** `LocalScanner` pairs `Artist - Title.lrc`, sheets in a `lyrics/` folder, and titles with decorative suffixes — exact names first, then a normalised (lowercase, alphanumerics only) match, which is the only fuzzy step allowed so album-mates cannot steal each other's sheet.
+- **Spinning disc (T7).** Long-press the artwork to cycle spinning vinyl / static vinyl / square cover. One turn per 12 s, driven by `withFrameNanos` and read inside `graphicsLayer`, so a frame invalidates drawing without recomposing; pausing keeps the angle.
+- **Tokens and a cover-derived accent (T3).** `ui/design/Tokens.kt` is now the single scale (Space / Radius / Elevation / Type / Alpha / Motion) with `ui/theme/Tokens.kt` as a thin alias; the player backdrop takes its accent from the artwork through an OKLCH clamp (accent against the field ≥ 3:1, body copy 4.5:1 via `bestTextOn`), crossfading over 400 ms and falling back to the theme accent when the artwork is grey.
+- Version 1.2.0 → **1.2.1**; tests grew from 294 to **339 (40 classes)**, still zero failures.
+
 ### Build and run
 
 Toolchain: JDK 21, Gradle 9.8.0, Kotlin 2.4.20, Compose Multiplatform 1.12.1, Miuix 0.9.4.
@@ -284,7 +306,7 @@ cmd /c "buildwin.cmd :packageMsi"          :: MSI installer
 
 `createDistributable` writes to `build\compose\binaries\main\app\HexNC\` (**223.5 MB**, self-contained
 runtime); run `HexNC.exe` from there and no local Java installation is needed. `packageMsi` writes
-`build\compose\binaries\main\msi\HexNC-1.2.0.msi` (**108.0 MB**), a copy of which sits in the project
+`build\compose\binaries\main\msi\HexNC-1.2.1.msi` (**108.0 MB**), a copy of which sits in the project
 root. WiX does not have to be installed: the plugin downloads `wix311-binaries.zip` into the Gradle
 cache by itself (the first build spends a few extra minutes on it), and it ends up extracted in
 `build\wix311\` (`candle.exe` / `light.exe`).

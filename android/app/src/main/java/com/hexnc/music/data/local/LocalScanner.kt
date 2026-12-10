@@ -191,7 +191,7 @@ class LocalScanner(private val context: Context) {
         val pending = ArrayList<Song>()
 
         songs.forEach { song ->
-            val text = song.localPath?.let(::readSiblingLyric)
+            val text = readNearbyLyric(song)
             if (text != null) found[song.id] = text else pending += song
         }
 
@@ -209,14 +209,95 @@ class LocalScanner(private val context: Context) {
         if (pending.isNotEmpty()) {
             val index = persistedTreeLyricIndex()
             if (index.isNotEmpty()) {
+                // A second, normalised pass over the same index: a granted tree keeps the file names
+                // the user actually has, and `Song（TV size）.lrc` is not the base name of
+                // `Song.wav`. Folding case, punctuation and brackets makes those two meet while
+                // still refusing anything that is not equal, so no other track's sheet is taken.
+                val folded = index.entries.groupBy({ normaliseName(it.key) }, { it.value })
                 pending.forEach { song ->
                     val name = baseName(song.localPath ?: song.mediaUri ?: song.title)
-                    index[name]?.let(::readUriText)?.let { found[song.id] = it }
+                    val uri = index[name]
+                        ?: folded[normaliseName(name)]?.firstOrNull()
+                        ?: return@forEach
+                    readUriText(uri)?.let { found[song.id] = it }
                 }
             }
         }
         return found
     }
+
+    /**
+     * The whole filesystem matching ladder for one track, in priority order.
+     *
+     * A collection does not have to name its sheets after the audio file. Three layouts turn up
+     * often enough that "no lyrics" is the wrong answer for them:
+     *
+     *  1. the sidecar next to the audio, under any capitalisation of `.lrc` (the common case);
+     *  2. the sheet named after the *tag*, i.e. `Artist - Title.lrc` beside `01 - Title.flac`;
+     *  3. a `lyrics/` folder next to the album (or next to its parent), holding flat sheets.
+     *
+     * The normalised comparison at the end (case, punctuation and full-width brackets folded away)
+     * covers `Title（TV size）.lrc`. It only accepts an *equal* normalised stem, so it cannot pair
+     * the wrong sheet of a twelve-track album.
+     */
+    private fun readNearbyLyric(song: Song): String? {
+        val path = song.localPath?.takeIf { it.isNotBlank() } ?: return null
+        val file = File(path)
+        val parent = file.parentFile ?: return null
+        val stem = file.name.substringBeforeLast('.', file.name).takeIf { it.isNotBlank() } ?: return null
+        val names = buildList {
+            add(stem)
+            if (song.title.isNotBlank() && !song.title.equals(stem, ignoreCase = true)) add(song.title)
+            if (song.artist.isNotBlank() && song.title.isNotBlank()) add("${song.artist} - ${song.title}")
+        }
+        val dirs = listOfNotNull(
+            parent,
+            File(parent, "lyrics"),
+            File(parent, "Lyrics"),
+            parent.parentFile?.let { File(it, "lyrics") },
+            parent.parentFile?.let { File(it, "Lyrics") },
+        )
+        dirs.forEach { dir ->
+            names.forEach { name ->
+                readSheet(dir, name)?.let { return it }
+            }
+            fuzzySheet(dir, names)?.let { return it }
+        }
+        return null
+    }
+
+    private fun readSheet(dir: File, name: String): String? {
+        val stem = name.trim()
+        if (stem.isBlank()) return null
+        val candidate = LYRIC_EXTENSION_SPELLINGS
+            .asSequence()
+            .map { File(dir, "$stem$it") }
+            .firstOrNull { candidate -> runCatching { candidate.isFile && candidate.canRead() }.getOrDefault(false) }
+            ?: lyricSiblingByListing(dir, stem)
+            ?: return null
+        return readSheetText(candidate)
+    }
+
+    private fun readSheetText(file: File): String? = runCatching { decodeLyricBytes(file.readBytes()) }
+        .getOrNull()
+        ?.takeIf { it.isNotBlank() }
+
+    private fun fuzzySheet(dir: File, names: List<String>): String? {
+        val wanted = names.map { normaliseName(it) }.filter { it.isNotBlank() }.toSet()
+        if (wanted.isEmpty()) return null
+        val match = runCatching { dir.listFiles() }.getOrNull()
+            ?.firstOrNull { candidate ->
+                candidate.isFile &&
+                    candidate.name.substringAfterLast('.', "").equals("lrc", ignoreCase = true) &&
+                    normaliseName(candidate.name.substringBeforeLast('.')) in wanted
+            }
+            ?: return null
+        return readSheetText(match)
+    }
+
+    /** `"Astronomia（TV size）"` and `"astronomia tv size"` have to compare equal. */
+    private fun normaliseName(name: String): String =
+        name.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
 
     /**
      * `/Music/a.mp3` → the text of `/Music/a.lrc`, when that file is directly readable.
@@ -226,26 +307,6 @@ class LocalScanner(private val context: Context) {
      * paths below, which is where the app actually holds a document URI. The directory listing at
      * the end covers the odd suffix capitalisation that [LYRIC_EXTENSION_SPELLINGS] cannot.
      */
-    private fun readSiblingLyric(path: String): String? {
-        // A `content://` document URI can never be turned into a `File`; the two indexes in
-        // [findLyricsForBlocking] hand their URIs to [readUriText] instead, so only a real
-        // filesystem path belongs here.
-        if (!path.startsWith("/")) return null
-        val file = File(path)
-        val parent = file.parentFile ?: return null
-        val stem = file.name.substringBeforeLast('.', file.name)
-        if (stem.isBlank()) return null
-        val candidate = LYRIC_EXTENSION_SPELLINGS
-            .asSequence()
-            .map { File(parent, "$stem$it") }
-            .firstOrNull { candidate -> runCatching { candidate.isFile && candidate.canRead() }.getOrDefault(false) }
-            ?: lyricSiblingByListing(parent, stem)
-            ?: return null
-        return runCatching { decodeLyricBytes(candidate.readBytes()) }
-            .getOrNull()
-            ?.takeIf { it.isNotBlank() }
-    }
-
     /**
      * Last-resort sibling lookup: one directory listing, matched on the exact stem and any
      * capitalisation of the `.lrc` suffix.

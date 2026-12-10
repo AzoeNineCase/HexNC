@@ -190,8 +190,8 @@ fun LibraryScreen(
         }
     }
 
-    fun playFrom(list: List<Song>, index: Int) {
-        scope.launch { container.playback.play(list, index) }
+    fun playFrom(list: List<Song>, song: Song) {
+        scope.launch { container.playback.playFrom(list, song.id) }
     }
 
     /**
@@ -360,7 +360,7 @@ fun LibraryScreen(
                                     song = song,
                                     strings = strings,
                                     onClick = {
-                                        playFrom(recentlyPlayed, recentlyPlayed.indexOf(song).coerceAtLeast(0))
+                                        playFrom(recentlyPlayed, song)
                                     },
                                     onLongClick = {
                                         actionsSong = song
@@ -381,7 +381,7 @@ fun LibraryScreen(
                                     song = song,
                                     strings = strings,
                                     onClick = {
-                                        playFrom(recentlyAdded, recentlyAdded.indexOf(song).coerceAtLeast(0))
+                                        playFrom(recentlyAdded, song)
                                     },
                                     onLongClick = {
                                         actionsSong = song

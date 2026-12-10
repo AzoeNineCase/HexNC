@@ -295,13 +295,34 @@ class PlaybackController(
         } else if (resolved.dsdSkipped > 0) {
             postMessage(MESSAGE_PLAYBACK_DSD)
         }
-        // Map the requested start position onto the filtered list: count how many of the songs
-        // before it were dropped so the user still lands on the track they tapped.
-        val target = songs.getOrNull(startIndex.coerceIn(0, songs.lastIndex))
-        val offset = if (target == null) 0 else resolved.items.indexOfFirst { it.id == target.id }
+        // Land on the nearest track that survived filtering. The old fallback was 0, which is why
+        // tapping a track that could not be played started the queue from the top instead.
+        val requested = startIndex.coerceIn(0, songs.lastIndex)
+        val playableIds = resolved.items.mapTo(HashSet()) { it.id }
+        val survivingId = QueueStart.nearestSurvivingId(songs, requested, playableIds)
+        val offset = if (survivingId == null) -1 else resolved.items.indexOfFirst { it.id == survivingId }
         queue = resolved.items
         _queueFlow.value = queue
-        startAt(if (offset >= 0) offset else 0)
+        if (offset < 0) {
+            postMessage(MESSAGE_NO_PLAYABLE)
+            return
+        }
+        startAt(offset)
+    }
+
+    /**
+     * Starts [songs] from the track with [songId].
+     *
+     * Screens used to hand in `indexOf(song).coerceAtLeast(0)`, which quietly turned a row that
+     * was not part of the list into "play track one". Resolving by id lets that case say so.
+     */
+    suspend fun playFrom(songs: List<Song>, songId: String) {
+        val index = songs.indexOfFirst { it.id == songId }
+        if (index < 0) {
+            postMessage(MESSAGE_NO_PLAYABLE)
+            return
+        }
+        play(songs, index)
     }
 
     /** Appends to the end of the current queue without interrupting playback. */
@@ -409,6 +430,8 @@ class PlaybackController(
         // Remembered here rather than when the engine reports "started": a track that fails to
         // download still opened, and the history is what the user just asked to play.
         settings.addRecentlyPlayedId(song.id)
+        // Read once per track start so the debug switch applies to the next track without a restart.
+        PcmDump.enabled = settings.current.debugPcmExport
         pushSnapshot()
 
         loadJob?.cancel()

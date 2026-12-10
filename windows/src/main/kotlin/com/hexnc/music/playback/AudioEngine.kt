@@ -181,6 +181,9 @@ internal class AudioEngine(private val listener: Listener) {
                     }
                     val device = choice.line
                     line = device
+                    // Debug capture: the format here is what the device accepted, so the file name
+                    // shows a 16-bit fallback instead of leaving it invisible.
+                    PcmDump.begin(pcm.frameRate.toInt(), pcm.sampleSizeInBits, pcm.channels)
                     try {
                         duration.set(totalMs)
                         // Seeking happens in the source domain: the converter is still at its first
@@ -237,6 +240,7 @@ internal class AudioEngine(private val listener: Listener) {
                                 ended = true
                                 break@loop
                             }
+                            PcmDump.write(buffer, read)
                             var offset = 0
                             while (offset < read && !released && playing) {
                                 val written = try {
@@ -264,6 +268,7 @@ internal class AudioEngine(private val listener: Listener) {
                         runCatching { device.stop() }
                         runCatching { device.flush() }
                         runCatching { device.close() }
+                        PcmDump.end()
                         line = null
                     }
                 }

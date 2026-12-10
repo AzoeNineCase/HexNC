@@ -1,45 +1,39 @@
 package com.hexnc.music.ui.theme
 
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hexnc.music.ui.design.Motion as DesignMotion
+import com.hexnc.music.ui.design.Radius
+import com.hexnc.music.ui.design.Space
+import com.hexnc.music.ui.design.Type
 
 /**
- * The design tokens M5 was specified against: one place for the numbers that used to be scattered
- * across screens as magic values.
+ * The first-round token names, re-pointed at the design system in `ui.design`.
  *
- * These are deliberately not a theme (`MaterialTheme`-style) — HexNC has no dynamic type scale and
- * the accent already lives in [AuroraTheme]. This is just the vocabulary list: spacing steps, corner
- * radii, row metrics, motion timings and the handful of type sizes that carry hierarchy. Anything a
- * screen needs twice belongs here rather than being retyped.
+ * They stay because every screen already imports them; the values now come from one place, so a
+ * spacing or timing change does not need two edits. New code should use `ui.design` directly.
  */
 
-/** The 4 dp spacing ramp. Every gap and padding in the app is one of these. */
+/** The spacing ramp, with the first-round step names. */
 object Spacing {
-    val xxs = 4.dp
-    val xs = 8.dp
-    val sm = 12.dp
-    val md = 16.dp
-    val lg = 24.dp
-    val xl = 32.dp
+    val xxs: Dp = Space.xs
+    val xs: Dp = Space.sm
+    val sm: Dp = Space.md
+    val md: Dp = Space.lg
+    val lg: Dp = Space.xxl
+    val xl: Dp = Space.xxxl
 }
 
-/**
- * Corner radii.
- *
- * A list cover is [row], a surface card is [card], the hero artwork on the player is [hero]. A
- * capsule is [pill] rather than an arbitrary 50 dp so it stays a capsule at any height.
- */
+/** Corner radii: a list row is [row], a card [card], the player artwork [hero]. */
 object Radii {
-    val row = 10.dp
-    val card = 16.dp
-    val hero = 20.dp
-    val pill = 999.dp
-    val sheet = 24.dp
+    val row: Dp = Radius.xs
+    val card: Dp = Radius.md
+    val hero: Dp = Radius.hero
+    val pill: Dp = Radius.pill
+    val sheet: Dp = Radius.sheet
 }
 
 /**
@@ -50,49 +44,45 @@ object Radii {
  * the detail that makes a list read as one column instead of two.
  */
 object RowMetrics {
-    val rowHeight = 64.dp
-    val cover = 48.dp
-    val dividerInset = 76.dp
-    val horizontalPadding = 16.dp
+    val rowHeight: Dp = 64.dp
+    val cover: Dp = 48.dp
+    val dividerInset: Dp = 76.dp
+    val horizontalPadding: Dp = 16.dp
 }
 
-/** Type sizes that carry hierarchy. Sizes Miuix already provides are used as-is; these are the gaps. */
+/** Type sizes that carry hierarchy, taken from the design type scale where one matches. */
 object TypeScale {
-    val pageTitle = 22.sp
-    val artist = 14.sp
-    val rowTitle = 15.sp
-    val rowSubtitle = 12.5.sp
-    val sectionLabel = 13.sp
+    val pageTitle: TextUnit = Type.headline.size
+    val artist: TextUnit = Type.label.size
+    val rowTitle: TextUnit = 15.sp
+    val rowSubtitle: TextUnit = 12.5.sp
+    val sectionLabel: TextUnit = Type.label.size
     /** Letter spacing for the small all-caps-ish section labels. */
-    val sectionLabelTracking = 0.4.sp
+    val sectionLabelTracking: TextUnit = 0.4.sp
 }
 
 /**
- * Motion timings and curves.
+ * Motion timings and curves, mapped onto the design durations.
  *
- * Nothing here exceeds 400 ms, and displacement always uses a decelerating curve — [press] is the one
- * place [LinearEasing] is allowed, because a 90 ms colour/fade acknowledgement is not a movement.
+ * Nothing here exceeds 400 ms; movement always decelerates, colour fades use a plain ease-out.
  */
 object Motion {
-    const val pageMs = 260
-    const val coverMs = 320
-    const val lyricMs = 180
+    const val pageMs = DesignMotion.pageMs
+    const val coverMs = DesignMotion.slowMs
+    const val lyricMs = DesignMotion.fastMs
     const val pressMs = 90
-    const val sheetMs = 240
+    const val sheetMs = DesignMotion.baseMs
     const val shimmerMs = 1200
 
-    /** Pages and sheets: the standard decelerate-in, settle-out curve. */
-    val standard: Easing = FastOutSlowInEasing
+    /** Pages and sheets. */
+    val standard: Easing = DesignMotion.emphasis
 
-    /** Lyric line highlight: arrives quickly, settles gently. */
-    val lyric: Easing = LinearOutSlowInEasing
+    /** Lyric line highlight. */
+    val lyric: Easing = DesignMotion.plain
 
     /** Press acknowledgement and the skeleton shimmer sweep. */
-    val press: Easing = LinearEasing
+    val press: Easing = DesignMotion.plain
 
-    /**
-     * A slightly stronger ease-out for the shared-element cover hand-off, where the travel is long
-     * enough that a plain FastOutSlowIn reads as a stall at the end.
-     */
-    val cover: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+    /** The shared-element cover hand-off, where the travel is long enough to need a stronger ease. */
+    val cover: Easing = DesignMotion.emphasis
 }

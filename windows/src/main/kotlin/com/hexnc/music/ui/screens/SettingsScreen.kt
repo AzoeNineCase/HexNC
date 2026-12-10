@@ -491,6 +491,17 @@ fun SettingsScreen(
                 )
             }
 
+            // ---------------------------------------------------------------- developer
+            item(key = "devHeader") { SectionHeader(strings.developer) }
+            item(key = "pcmExport") {
+                SwitchRow(
+                    title = strings.pcmExport,
+                    summary = strings.pcmExportHint,
+                    checked = settings.debugPcmExport,
+                    onCheckedChange = { container.settings.setDebugPcmExport(it) },
+                )
+            }
+
             // ---------------------------------------------------------------- about
             item(key = "aboutHeader") { SectionHeader(strings.about) }
             item(key = "version") {
