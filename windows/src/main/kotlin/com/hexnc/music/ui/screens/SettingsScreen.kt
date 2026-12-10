@@ -238,6 +238,14 @@ fun SettingsScreen(
                     onCheckedChange = { container.settings.setAmoledBlack(it) },
                 )
             }
+            item(key = "reduceMotion") {
+                SwitchRow(
+                    title = strings.reduceMotion,
+                    summary = strings.reduceMotionSummary,
+                    checked = settings.reduceMotion,
+                    onCheckedChange = { container.settings.setReduceMotion(it) },
+                )
+            }
             item(key = "language") {
                 ChoiceRow(
                     title = strings.languageTitle,

@@ -49,6 +49,9 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val auroraThemeKey: String = "aurora",
     val amoledBlack: Boolean = false,
+
+    /** Collapses motion: the disc stops spinning and long transitions become immediate. */
+    val reduceMotion: Boolean = false,
     val dynamicColor: Boolean = true,
     val seedFromCover: Boolean = true,
     // Lyrics
@@ -146,6 +149,7 @@ class SettingsStore(context: Context) {
         themeMode = ThemeMode.fromKey(prefs.getString(KEY_THEME_MODE, null)),
         auroraThemeKey = prefs.getString(KEY_AURORA, null) ?: "aurora",
         amoledBlack = prefs.getBoolean(KEY_AMOLED, false),
+            reduceMotion = prefs.getBoolean(KEY_REDUCE_MOTION, false),
         dynamicColor = prefs.getBoolean(KEY_DYNAMIC_COLOR, true),
         seedFromCover = prefs.getBoolean(KEY_SEED_FROM_COVER, true),
         lyricFontSizeSp = prefs.getFloat(KEY_LYRIC_SIZE, 22f),
@@ -195,6 +199,8 @@ class SettingsStore(context: Context) {
 
     /** Pure-black backgrounds for OLED panels; only meaningful while the dark scheme is active. */
     fun setAmoledBlack(value: Boolean) = mutate { putBoolean(KEY_AMOLED, value) }
+
+    fun setReduceMotion(value: Boolean) = mutate { putBoolean(KEY_REDUCE_MOTION, value) }
 
     fun setDynamicColor(value: Boolean) = mutate { putBoolean(KEY_DYNAMIC_COLOR, value) }
 
@@ -282,6 +288,7 @@ class SettingsStore(context: Context) {
         private const val KEY_AURORA = "aurora_theme"
         private const val KEY_DYNAMIC_COLOR = "dynamic_color"
         private const val KEY_AMOLED = "amoled_black"
+    private const val KEY_REDUCE_MOTION = "reduce_motion"
         private const val KEY_SEED_FROM_COVER = "seed_from_cover"
         private const val KEY_LYRIC_SIZE = "lyric_font_size"
         private const val KEY_LYRIC_TRANS_SCALE = "lyric_translation_scale"

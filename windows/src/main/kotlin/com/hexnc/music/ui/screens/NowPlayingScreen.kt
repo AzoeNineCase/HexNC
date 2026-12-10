@@ -92,6 +92,7 @@ import com.hexnc.music.ui.design.Palette
 import com.hexnc.music.ui.i18n.LocalStrings
 import com.hexnc.music.ui.i18n.Strings
 import com.hexnc.music.ui.theme.LocalAuroraTheme
+import com.hexnc.music.ui.components.LocalReduceMotion
 import com.hexnc.music.ui.theme.LocalIsDarkTheme
 import com.hexnc.music.ui.theme.Motion
 import com.hexnc.music.ui.theme.Radii
@@ -451,6 +452,7 @@ private fun PlayerBackdrop(song: Song) {
     val aurora = LocalAuroraTheme.current
     val background = MiuixTheme.colorScheme.background
     val dark = LocalIsDarkTheme.current
+    val reduceMotion = LocalReduceMotion.current
     // The accent is taken from the artwork, not from the theme: it is what makes the page belong to
     // the song. It starts at the theme accent so the first frame is never grey, and crossfades over
     // the page transition time rather than snapping on a skip.
@@ -461,7 +463,7 @@ private fun PlayerBackdrop(song: Song) {
     }
     val wash by animateColorAsState(
         targetValue = accent,
-        animationSpec = tween(Motion.pageMs, easing = Motion.standard),
+        animationSpec = tween(if (reduceMotion) 0 else Motion.pageMs, easing = Motion.standard),
         label = "cover-accent",
     )
     Crossfade(
@@ -688,9 +690,10 @@ private fun BottomProgressBar(
     var dragMs by remember { mutableStateOf<Long?>(null) }
     val shownMs = (dragMs ?: positionMs).coerceIn(0L, total)
     val fraction = (shownMs.toFloat() / total).coerceIn(0f, 1f)
+    val reduceMotion = LocalReduceMotion.current
     val barHeight by animateDpAsState(
         targetValue = if (dragMs != null) 4.dp else 2.dp,
-        animationSpec = tween(DesignMotion.fastMs, easing = Motion.standard),
+        animationSpec = tween(if (reduceMotion) 0 else DesignMotion.fastMs, easing = Motion.standard),
         label = "seek-thickness",
     )
 

@@ -223,6 +223,10 @@ class Strings(val language: Language) {
     val auroraThemeSummary get() = p("选择一套配色，界面会即时更新", "Pick a palette — the UI updates instantly")
     val amoledBlack get() = p("纯黑背景", "Pure black background")
     val amoledBlackSummary get() = p("深色模式下使用纯黑底色，更省电", "Use true black in dark mode to save power")
+
+    /** Setting label for collapsing motion. */
+    val reduceMotion get() = p("减少动效", "Reduce motion")
+    val reduceMotionSummary get() = p("停止唱片旋转，转场更短", "Stops the disc and shortens transitions")
     val languageTitle get() = p("语言", "Language")
     val languageSystem get() = p("跟随系统", "Follow system")
     val languageChinese get() = p("简体中文", "简体中文")

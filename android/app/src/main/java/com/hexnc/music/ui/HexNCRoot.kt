@@ -39,6 +39,7 @@ import com.hexnc.music.playback.MESSAGE_PLAYBACK_UNSUPPORTED
 import com.hexnc.music.playback.MESSAGE_PLAYBACK_UNSUPPORTED_FORMAT
 import com.hexnc.music.ui.components.AuroraWash
 import com.hexnc.music.ui.components.DownloadSheet
+import com.hexnc.music.ui.components.LocalReduceMotion
 import com.hexnc.music.ui.components.MiniPlayerBar
 import com.hexnc.music.ui.components.downloadConfig
 import com.hexnc.music.ui.i18n.Language
@@ -99,7 +100,10 @@ fun HexNCRoot(container: AppContainer) {
         aurora = aurora,
         amoledBlack = settings.amoledBlack,
     ) {
-        CompositionLocalProvider(LocalStrings provides strings) {
+        CompositionLocalProvider(
+            LocalStrings provides strings,
+            LocalReduceMotion provides settings.reduceMotion,
+        ) {
             val backStack = rememberNavBackStack<Route>(Route.Home)
             val snackbarHostState = remember { SnackbarHostState() }
             val scope = rememberCoroutineScope()
