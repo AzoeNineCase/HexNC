@@ -132,6 +132,11 @@ D:\AI Project\.toolchain\build.cmd :app:testDebugUnitTest
 | `data.repo.NeteaseAlbumPagingTest` | 8 | 收藏专辑分页：游标推进、翻页去重、`hasMore` 判定、末页不足一页、空账号返回空而不是报错 |
 | `data.repo.GrantedQualityTest` | 7 | 「实际授予档位」的判定：`lossless` / `hires` 不算降级，`exhigh` / `standard` / 空字符串算降级，大小写不敏感，容器与码率原样透传——播放页那句「无无损版权」就由这条规则决定，判错会冤枉真的有母带的歌 |
 | `data.model.LyricSubLineTest` | 5 | 日文脚本判定与罗马音副行：假名 / 汉字混排判定、纯中文不产生罗马音行、副行缩放比例限制在 0.5–1.0 |
+| `playback.QueueStartTest` | 6 | 队列起播：目标被过滤时向后、再向前找第一首可播放项，全部不可播返回 null，越界索引收敛到首尾，空队列返回 null |
+| `data.repo.PlaylistSyncPolicyTest` | 8 | 歌单同步判定：未镜像 / 同步时间为 0 / 10 分钟过期 / updateTime 变化 / trackCount 变化 / 7 天强制全量 / 缺少 updateTime 的两种边界 |
+| `data.local.dsd.DsdAudioFilterTest` | 6 | DSD 音频带低通：88.2 kHz 与 176.4 kHz 下 24 kHz 以后 ≤ −100 dB、通带 ±0.1 dB；Kaiser 窗与贝塞尔函数端点；直流稳态与 reset 后从零开始 |
+| `ui.design.PaletteTest` | 6 | 封面色板：对比度公式、OKLCH 往返、亮度夹取、灰封面回落主题色、`onPrimary` 对主色 ≥ 4.5:1、主色对深色背景 ≥ 3:1 |
+| `ui.components.DiscModeTest` | 5 | 唱片角度：12 秒一圈的 0/180/270/360 度、跨圈取模、不同圈速、非法参数返回 0；三形态循环顺序 |
 
 这些测试在开发过程中**真的抓到了三个 bug**：`LrcParser.formatStamp` 与 `NeteaseIdentity.randomHex` 都使用了区域设置相关的 `String.format`，在阿拉伯语 / 波斯语 / 孟加拉语设备上会写出非 ASCII 数字，导致歌词文件不可读、请求签名 Cookie 非法（已改为显式十六进制表 / `Locale.ROOT`）；另外 `parseCookieInput` 会把一个孤立的 `;` 当成裸 token，生成名为 `MUSIC_U` 的空值 Cookie（已改为仅当输入是单个片段时才视作裸 token）。`NeteaseEndpointTest` 与 `RequestIdTest` 属于事后补上的**防回归**测试：eapi 网关地址曾被误写成 `interfacepc.music.163.com`，`requestId` 也曾缺少分隔下划线——这两类错误都不会让编译失败，只会在真机上表现为"说不清的异常"，所以必须用测试钉住。另有第四个 bug 不是测试抓到的，而是用探针脚本复刻 App 的请求定位的：网易云返回的播放直链是明文 `http://`，被 Android 9+ 的明文流量策略拦下——这正是「封面、艺术家、歌词都正常，唯独播放失败」的原因（三者都走 HTTPS）。修完之后补上了 `StreamUrlsTest` 与 `PlaybackMessageTest` 作为护栏。
 
@@ -177,7 +182,7 @@ com.hexnc.music
 - **格式矩阵的证据强度**：Android 端的判定表是「按 media3 的 `MimeTypes` + 魔数」，Opus 判为可解、WMA / APE / DST 判为不可解；但本环境**没有 Android 运行时**，因此"media3 在这台手机上是否真的解得开某个 Opus 文件"只在编译与单元测试层面被确认（`DecodeCapabilityTest` 钉的是判定逻辑，不是解码器行为）。桌面端那一半是真的解出来的，见 Windows 仓库的 `format-matrix.md`。
 - 网易云 `/api/register/anonimous`（匿名登录）已失效，因此未启用。
 - 构建产物 `assembleRelease` **未开启 R8 混淆**，以避免未经真机验证的 keep 规则导致运行期崩溃。
-- 本项目**未在真机 / 模拟器上运行过**：当前开发环境没有可用的 Android 运行时。验证方式是完整编译 + 248 个 JVM 单元测试 + 生成已签名 APK。
+- 本项目**未在真机 / 模拟器上运行过**：当前开发环境没有可用的 Android 运行时。验证方式是完整编译 + 279 个 JVM 单元测试 + 生成已签名 APK。
 - 因此有九件事**无法在本环境证明**：一是通过人机验证后扫码轮询是否真的恢复（需要真机 + 真实账号）；二是 App 内浏览器登录页在真机上能否正常渲染并走完登录流程；三是播放直链改为 HTTPS 后在真机上是否能完整播放（探针只能证明同一批 URL 走 TLS 会返回 `206` 与 `audio/mpeg`），以及歌词滚动的实际观感；四是登录后的自动导入是否真的把歌单成员写进本地库（需要真机 + 真实账号，探针只能证明详情接口返回的 ID 列表完整），以及歌单页新增的「网易云专辑」区是否真能读到收藏专辑——**2026-11 已经找到并修掉了那个"永远是空"的原因**（专辑数组在响应顶层的 `data` 键下，模型却声明成 `albums`，`@SerialName("data")` 之后桌面端用真实账号实测 46 张），Android 与桌面共用同一份模型和同一个纯解码用例；但"这个账号在 Android 真机上能否拿到同样一批专辑"仍需真机联网确认；五是 192 kHz 以上歌曲经重采样后能否真的播放——判定逻辑有单元测试，但 `AudioTrack` 在具体机型上真正接受哪些采样率只能真机验证；六是**本地歌词的实际命中率**：Android 13+ 起媒体库对非媒体文件（`.lrc`）不再对第三方应用可见，此时只能依赖用户授权过的文件夹树，能否找到取决于用户是否用「导入文件夹」导入过（因此设置页保留了「扫描本地歌词」用于补扫）；七是**在线歌词的实际命中率与歌词质量**——匹配规则、阈值与响应解析都覆盖了单元测试，但"网易云 / LRCLIB 能否搜到这首歌、搜到的是不是同一版录音"只能联网真机验证，且网易云搜索本身还要过风控与频控；八是 **DSD 的实际播放**：容器解析与半带抽取有 11 个单元测试，但 `DsdTranscoder` 依赖 `Context.cacheDir` 与 `contentResolver`（本仓库没有 Robolectric / instrumented 测试），因此缓存写入、`.part` 改名、损坏文件的清理与 512 MB 淘汰路径，以及转码后的 WAV 能否被 ExoPlayer 正常播放，都只能在真机上验证；九是**新版界面的实际观感与可用性**——播放详情页的分栏 / 分区、宽窗口的左侧导航栏、行尾 `⋮` 按钮、1120 dp 阅读宽度（播放详情页的宽布局现在也按同一宽度居中）、以及**降饱和后的实际观感**都只经过编译验证与颜色数值断言（仓库没有接入 Compose UI / instrumented 测试），窄屏下播放器与歌词各占 0.56 / 0.44 是否足够、短屏手机是否需要调整，只能在真机或模拟器上确认。
 
 ---
@@ -273,7 +278,7 @@ besides the compiler**. They run on the JVM only (JUnit 4, no Robolectric):
 D:\AI Project\.toolchain\build.cmd :app:testDebugUnitTest
 ```
 
-**248 tests in 25 classes, all passing:**
+**279 tests in 30 classes, all passing:**
 
 | Test class | Tests | Covers |
 | --- | --- | --- |
@@ -302,6 +307,11 @@ D:\AI Project\.toolchain\build.cmd :app:testDebugUnitTest
 | `data.repo.NeteaseAlbumPagingTest` | 8 | favourited-album paging: cursor advance, de-duplication across pages, the `hasMore` decision, a short final page, and an empty account returning nothing instead of failing |
 | `data.repo.GrantedQualityTest` | 7 | the granted-tier rule: `lossless` and `hires` are not a downgrade, `exhigh` / `standard` / empty are, case does not matter, and container plus bitrate pass through untouched — the playback page note about a missing lossless master rides on this rule, so getting it wrong would slander tracks that do have one |
 | `data.model.LyricSubLineTest` | 5 | Japanese-script detection and the romanisation sub-line: kana / kanji mixed text is detected, pure Chinese produces no romanised line, and the sub-line scale is clamped to 0.5–1.0 |
+| `playback.QueueStartTest` | 6 | queue start: the tapped track filtered out falls forward, then backward, to the first playable item; nothing playable returns null; out-of-range indices clamp to the ends; an empty queue returns null |
+| `data.repo.PlaylistSyncPolicyTest` | 8 | the sync decision: not mirrored / zero sync time / ten minutes stale / updateTime changed / trackCount changed / forced full pass after seven days / the two boundaries without an updateTime |
+| `data.local.dsd.DsdAudioFilterTest` | 6 | the DSD audio-band low-pass: 24 kHz and above at −100 dB or better (and the passband within ±0.1 dB) at both 88.2 kHz and 176.4 kHz; Kaiser-window and Bessel endpoints; DC steady state and a reset starting from silence |
+| `ui.design.PaletteTest` | 6 | the cover palette: the contrast formula, an OKLCH round-trip, lightness clamping, a grey cover falling back to the theme accent, `onPrimary` at 4.5:1 against the accent, and the accent at 3:1 against the dark field |
+| `ui.components.DiscModeTest` | 5 | the disc angle: 0/180/270/360 degrees for a twelve-second turn, wrapping across turns, other turn lengths, invalid arguments returning zero, and the three-way mode cycle |
 
 Four more suites were added with the audio-quality and download work, and they guard exactly the places where a silent regression would never be noticed: `playback.DecodeCapabilityTest` (11) pins “Opus plays here, WMA / APE / DST do not, and a `content://` path or a missing file must not be mistaken for an unsupported format”; `data.download.Id3v2Test` (11) and `data.download.DownloadPathsTest` (10) pin the tag writer (syncsafe sizes, UTF-16 BOM, embedded cover) and the filename sanitiser; `data.repo.NeteaseAlbumPagingTest` (8) and `data.model.LyricSubLineTest` (5) pin the album cursor and the Japanese-script decision. The tag test does not stop at “the bytes equal what I expected” — it decodes its own output with jaudiotagger, because a self-consistent but non-conforming writer passes the first assertion and fails in every other player. Two more suites came with the Hi-Res work: `data.download.FlacTagsTest` (12) pins the FLAC writer (STREAMINFO untouched and first, a little-endian `VORBIS_COMMENT`, a `PICTURE` block, `0x80` only on the last block, padding reused so the file size does not change, non-FLAC input rejected) and reads its own output back with jaudiotagger while asserting the audio frames are byte-identical; `data.repo.GrantedQualityTest` (7) pins which tiers count as lossy, because the playback page tells the user a track has no lossless master and a wrong rule would slander the ones that do.
 
@@ -390,7 +400,7 @@ annotation‑processor version risk from the build.
   decision logic, not the codec's behaviour). The desktop half of the matrix was actually decoded —
   see `format-matrix.md` in the Windows repository.
 - **This app has never been executed on a device or emulator** — the development environment has no
-  Android runtime. Verification was a complete compile, 248 JVM unit tests, and the generation of a
+  Android runtime. Verification was a complete compile, 279 JVM unit tests, and the generation of a
   signed APK. Nine things therefore remain unproven here: that solving the captcha really does resume
   the QR poll (needs a device and a real account); that the in‑app browser sign‑in page renders and
   completes on a real device; that playback really does run end to end once the links are HTTPS

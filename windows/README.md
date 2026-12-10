@@ -145,6 +145,14 @@ cmd /c "buildwin.cmd :packageMsi"          :: 生成 MSI 安装包
 | `playback.SincResamplerTest` | 6 |
 | `data.local.DsdSourceTest` | 5 |
 | `data.model.LyricSubLineTest` | 5 |
+| `playback.QueueStartTest` | 6 | 队列起播：目标被过滤时向后、再向前找第一首可播放项，全部不可播返回 null，越界索引收敛到首尾，空队列返回 null |
+| `data.repo.PlaylistSyncPolicyTest` | 8 | 歌单同步判定：未镜像 / 同步时间为 0 / 10 分钟过期 / updateTime 变化 / trackCount 变化 / 7 天强制全量 / 缺少 updateTime 的两种边界 |
+| `data.repo.LocalLyricImportTest` | 8 | 本地歌词入库：扫描配对 → 入库 → 可读取；重扫不重复不丢；GB18030 解码；事后补 `.lrc` 能被找到；`lyricsDeleted` 阻止复活；`lyrics/` 子目录、按标签命名、带装饰后缀标题的配对 |
+| `data.local.dsd.DsdAudioFilterTest` | 6 | DSD 音频带低通：88.2 kHz 与 176.4 kHz 下 24 kHz 以后 ≤ −100 dB、通带 ±0.1 dB；Kaiser 窗与贝塞尔函数端点；直流稳态与 reset 后从零开始 |
+| `playback.PcmDumpTest` | 3 | PCM 导出：WAV 头字段与 RIFF 尺寸回填、开关关闭不产生文件、换曲开新文件并关闭旧文件 |
+| `data.prefs.SettingsStoreRailTest` | 3 | 侧栏折叠状态：默认展开、写入 false 后新实例读到 false、再置 true 后保持 |
+| `ui.design.PaletteTest` | 6 | 封面色板：对比度公式、OKLCH 往返、亮度夹取、灰封面回落主题色、`onPrimary` 对主色 ≥ 4.5:1、主色对深色背景 ≥ 3:1 |
+| `ui.components.DiscModeTest` | 5 | 唱片角度：12 秒一圈的 0/180/270/360 度、跨圈取模、不同圈速、非法参数返回 0；三形态循环顺序 |
 | `playback.AudioOutputFormatTest` | 5 |
 | `ui.theme.AuroraPaletteTest` | 4 |
 | `data.netease.NeteaseEndpointTest` | 3 |
@@ -368,7 +376,7 @@ The first launch creates `hexnc.db`, `prefs\`, `covers\` and `media\` under `%AP
 
 ### Tests
 
-**294 tests in 32 classes, all passing** (`cmd /c "buildwin.cmd :test"` — measured: 0 failures,
+**339 tests in 40 classes, all passing** (`cmd /c "buildwin.cmd :test"` — measured: 0 failures,
 0 errors, 0 skipped): the table in the Chinese half lists each class and its case count. The suite is the same source set as the Android build;
 the only rewrite is `PlaybackMessageTest`, because media3 is gone and the playback error codes now
 come from `playback.PlaybackErrorCode` (ExoPlayer's numbering: 2001 network failed, 2002 timeout,
