@@ -60,6 +60,12 @@
 - **能覆盖安装、也能卸载**：安装包每次构建换一个 ProductCode（jpackage 原来只按包名 + 版本推导，重建的 1.0.0 会带着已安装那个 1.0.0 的同一份 ProductCode，于是 `msiexec /i` 返回 0 却什么都不换），所以现在把新 MSI 装到旧版上会先删后装、只留一个「应用」条目；开始菜单里也多了一个「Uninstall HexNC」。细节与实测记录见「Windows 安装、覆盖安装与卸载」。
 - **自带图标**：桌面端此前**根本没有 .ico**——jpackage 与 `Window` 都没配图标，所以任务栏、Alt-Tab 与窗口一直显示 Java 的咖啡杯。现在 `packaging\windows\hexnc.ico`（16/20/24/32/40/48/64/128/256 九种尺寸）由 `iconFile` 交给 jpackage 编进 `HexNC.exe`，窗口本身用 `src\main\resources\hexnc.png`（`Main.appIcon()`）设为 `Window(icon = …)`，两处是同一张图，并且和 Android 的启动器图标完全一致。加载失败只返回 `null`，不会拦住启动。
 
+### 1.2.2 更新（黑胶封面比例）
+
+- 黑胶的封面不再只占中间一半（盘径 0.52），改为**铺到 0.88 盘径**，只在最外圈留一圈薄薄的黑胶边；封面与黑胶交界处加了一道 1 px、12% 白色的细环，避免亮封面看起来像贴上去的。
+- 唱片沟槽相应挪进那条窄边（半径 0.915 / 0.962 两道细环），不再是盘面上的三道大圈——否则会被封面完全盖住。
+- 版本号 1.2.1 → **1.2.2**（Android 侧 versionCode 5 → 6）；测试数不变（桌面 339 / 手机 279），两端仍 0 失败。
+
 ### 1.2.1 更新（第二轮任务书 T1–T7）
 
 - **队列起播（T1）**：点第 7 首要真的从第 7 首开始。旧实现先把不可播放的曲目过滤掉、再用 id 反查位置，目标被过滤时静默回到第 0 首；现在由 `QueueStart.nearestSurvivingId()` 先向后、再向前找第一首仍可播放的曲目，全被过滤时给出「不可播放」提示而不是假装从头开始。UI 全部改为按 **id** 起播（`playFrom(songs, songId)`），不再有 `indexOf(...).coerceAtLeast(0)`。队列面板同时改成 62% 高度、打开即滚到当前曲、手动滚动后 3 秒内不抢滚动条（`QUEUE_FOLLOW_RESUME_MS`）。
@@ -83,7 +89,7 @@ cmd /c "buildwin.cmd :createDistributable" :: 生成可运行的应用目录
 cmd /c "buildwin.cmd :packageMsi"          :: 生成 MSI 安装包
 ```
 
-`createDistributable` 的产物在 `build\compose\binaries\main\app\HexNC\`（**223.5 MB**，内置完整运行时），双击其中的 `HexNC.exe` 即可运行，不需要本机装 Java；`packageMsi` 产出的安装包是 `build\compose\binaries\main\msi\HexNC-1.2.1.msi`（**108.0 MB**），也已复制一份到工程根目录。WiX 不需要自己装：插件会自行下载 `wix311-binaries.zip` 到 Gradle 缓存（第一次构建时多花几分钟），解开后在 `build\wix311\`（`candle.exe` / `light.exe`）。
+`createDistributable` 的产物在 `build\compose\binaries\main\app\HexNC\`（**223.5 MB**，内置完整运行时），双击其中的 `HexNC.exe` 即可运行，不需要本机装 Java；`packageMsi` 产出的安装包是 `build\compose\binaries\main\msi\HexNC-1.2.2.msi`（**108.0 MB**），也已复制一份到工程根目录。WiX 不需要自己装：插件会自行下载 `wix311-binaries.zip` 到 Gradle 缓存（第一次构建时多花几分钟），解开后在 `build\wix311\`（`candle.exe` / `light.exe`）。
 
 ### Windows 安装、覆盖安装与卸载
 
@@ -289,6 +295,12 @@ platform-bound pieces are rewritten. Data lives in `%APPDATA%\HexNC`.
 - **A real browser for sign-in** — there is no WebView on the desktop, so sign-in opens the system browser and the session is imported by pasting the cookie — which gets 2FA, captcha and “already signed in on this PC” for free.
 - **Its own icon** — the desktop build used to have **no .ico at all**: neither jpackage nor `Window` was given one, so the taskbar, Alt-Tab and the window itself showed the generic Java cup. `packaging\windows\hexnc.ico` (nine sizes, 16 through 256) is now handed to jpackage through `iconFile`, which compiles it into `HexNC.exe`, and the window sets the same artwork from `src\main\resources\hexnc.png` via `Main.appIcon()`. Both come from one image, and that image is the Android launcher mark, so the two platforms finally match. A missing resource only returns `null`; it can never stop the app from starting.
 
+### 1.2.2 changes (vinyl artwork ratio)
+
+- The artwork no longer sits in the middle at 0.52 of the disc: it now covers **0.88 of the face**, leaving only a thin band of vinyl at the rim. A 1 px hairline at 12 % white marks where the art meets the vinyl, so a bright cover does not look pasted on.
+- The grooves moved into that narrow band (rings at 0.915 and 0.962 of the radius) instead of three big circles across the face, where the artwork would now hide them.
+- Version 1.2.1 → **1.2.2** (Android `versionCode` 5 → 6); test counts unchanged (339 desktop / 279 phone), zero failures on both.
+
 ### 1.2.1 changes (second-round task book T1–T7)
 
 - **The queue starts on the tapped track (T1).** The player used to filter unplayable entries first and then look the target up again by id, so when the target was filtered out the fallback was silently "track 1". `QueueStart.nearestSurvivingId()` walks forward, then backward, to the first track that can still play, and says so when nothing can. Every call site now starts by **id** (`playFrom`). The queue sheet opens at 62 % height, scrolls to the current track, and stops following for 3 s after you scroll it by hand.
@@ -314,7 +326,7 @@ cmd /c "buildwin.cmd :packageMsi"          :: MSI installer
 
 `createDistributable` writes to `build\compose\binaries\main\app\HexNC\` (**223.5 MB**, self-contained
 runtime); run `HexNC.exe` from there and no local Java installation is needed. `packageMsi` writes
-`build\compose\binaries\main\msi\HexNC-1.2.1.msi` (**108.0 MB**), a copy of which sits in the project
+`build\compose\binaries\main\msi\HexNC-1.2.2.msi` (**108.0 MB**), a copy of which sits in the project
 root. WiX does not have to be installed: the plugin downloads `wix311-binaries.zip` into the Gradle
 cache by itself (the first build spends a few extra minutes on it), and it ends up extracted in
 `build\wix311\` (`candle.exe` / `light.exe`).

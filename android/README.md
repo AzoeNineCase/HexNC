@@ -36,6 +36,12 @@ HexNC 是一个 Android 音乐播放器：它把**网易云歌单同步到本地
 | 搜索 | 歌曲、专辑、艺术家、歌单四类搜索；点按即可把网易云内容导入本地并播放。**艺术家详情页除了本地已导入的歌曲，还会另列该艺术家在网易云发布的专辑**（按 id 走 `/api/artist/albums`，没有 id 时退回专辑搜索并按名字过滤），点按即导入整张专辑 |
 | 界面 | 迷你播放条、**播放详情页**（右上角四个动作：歌词、队列、**歌曲信息**、**播放选项**；歌曲信息面板列出该曲的专辑、艺术家、音轨、时长、来源、**服务端实际授予的音质**、真实容器格式、文件大小、是否有歌词、添加时间与文件路径，播放页本身不再挂音质胶囊；播放选项面板里有**沉浸模式**入口与静音切换，Android 不显示音量滑杆，走硬件音量键）、播放队列面板；歌词就长在播放详情页里——宽窗口（≥900 dp）左封面与控制、右歌词分栏，窄窗口上下分区（0.56 / 0.44），不再需要切换显示；顶部标签在宽窗口（≥840 dp）换成左侧 `NavigationRail`，列表在超宽窗口下限制到 1120 dp 阅读宽度并居中，播放详情页的宽布局也按同一宽度居中，两处内容列因此对齐；歌曲行与歌单行右侧有常驻 `⋮`（等价于长按）操作入口，行本身改成**扁平行 + 一条内缩的发丝分隔线**（更像原版网易云 / 椒盐音乐，而不是一张张圆角卡片），行高 64 dp、封面 48 dp、圆角 10 dp，尺寸 / 圆角 / 字阶 / 动效时长集中在 `ui/theme/Tokens.kt`（`Spacing` / `Radii` / `RowMetrics` / `TypeScale` / `Motion`），与 Windows 版逐字节相同；**播放详情页改成沉浸式**——同一张封面模糊 72 dp 作背景、压两层主题渐变保证对比度，换歌 320 ms `Crossfade`；封面随窗口缩放（宽布局 380 dp，窄布局取 62% 宽度且封顶 320 dp，原来是固定 268 dp）；**进度条沉到内容区最底部**（3 dp 高、两端 2 dp 圆角，上方一行等宽时间，拖动只更新显示、松手才 seek）；另有全屏**沉浸模式**（`⋮` → 沉浸模式）：只留封面与歌词，封面在上、滚动歌词在下，顶栏与传输控制隐去，轻点封面退出；列表加载改成 **7 行骨架屏 + 1200 ms 微光**而不是转圈；迷你播放条进度线 3 dp → 2 dp、封面作 20% 透明度模糊底、时间用等宽数字（`tnum`）避免每秒横移；**整体配色降饱和、加灰度**——九套主题（新增「莫奈」「毛玻璃」「暗色纯黑白」，后两者分别带 `glassy` 与 `alwaysDark`，纯黑白主题无视浅色模式）的 accent / deep / glow / blush 全部经过 `AuroraTheme.soft*`（`soften()`：按 Rec.601 亮度去饱和 34%，再与 `#7C8290` 混 10%），方案、渐变、封面占位图都只读这四个入口 |
 
+### 1.2.2 更新（黑胶封面比例）
+
+- 黑胶的封面不再只占中间一半（盘径 0.52），改为**铺到 0.88 盘径**，只在最外圈留一圈薄薄的黑胶边；封面与黑胶交界处加了一道 1 px、12% 白色的细环。
+- 唱片沟槽挪进那条窄边（半径 0.915 / 0.962 两道细环），否则会被封面盖住。
+- 版本 1.2.1 → **1.2.2**（versionCode **6**）；测试数不变（桌面 339 / 手机 279），仍 0 失败。
+
 ### 1.2.1 更新（第二轮任务书 T1–T7）
 
 - **队列起播（T1）**：点第 7 首真的从第 7 首开始。旧实现过滤掉不可播放的曲目后用 id 反查位置，目标被过滤时静默回到第 0 首；现在 `QueueStart.nearestSurvivingId()` 先向后、再向前找第一首仍可播放的曲目，全被过滤时提示「不可播放」。UI 全部改按 **id** 起播（`playFrom(songs, songId)`）。队列面板 62% 高度、打开即滚到当前曲、手动滚动后 3 秒不抢滚动条，并加了 `navigationBarsPadding()`。
@@ -59,11 +65,11 @@ Windows 端使用同一张图（`packaging/windows/hexnc.ico` + `src/main/resour
 ### 安装
 
 ```
-HexNC-1.2.1-release.apk     ← 推荐：使用自带签名密钥签名，可直接安装
-HexNC-1.2.1-debug.apk       ← 调试版（包名带 .debug 后缀，可与正式版共存）
+HexNC-1.2.2-release.apk     ← 推荐：使用自带签名密钥签名，可直接安装
+HexNC-1.2.2-debug.apk       ← 调试版（包名带 .debug 后缀，可与正式版共存）
 ```
 
-`adb install -r HexNC-1.2.1-release.apk`，或直接把 APK 传到手机上点击安装。
+`adb install -r HexNC-1.2.2-release.apk`，或直接把 APK 传到手机上点击安装。
 
 ### 构建
 
@@ -234,6 +240,12 @@ icons; `@color/ic_launcher_background` is the plate colour `#0E111B` around the 
 the same artwork (`packaging/windows/hexnc.ico` plus `src/main/resources/hexnc.png`), so the two
 platforms carry identical icons.
 
+### 1.2.2 changes (vinyl artwork ratio)
+
+- The artwork no longer sits in the middle at 0.52 of the disc: it now covers **0.88 of the face**, leaving only a thin band of vinyl at the rim, with a 1 px hairline at 12 % white where the two meet.
+- The grooves moved into that narrow band (rings at 0.915 and 0.962 of the radius), where the larger artwork cannot hide them.
+- Version 1.2.1 → **1.2.2** (`versionCode` **6**); test counts unchanged (339 desktop / 279 phone), zero failures.
+
 ### 1.2.1 changes (second-round task book T1–T7)
 
 - **The queue starts on the tapped track (T1).** Filtering unplayable entries and then re-looking the target up by id silently fell back to "track 1" whenever the target was filtered out; `QueueStart.nearestSurvivingId()` now walks forward, then backward, to the first track that can still play, and every call site starts by **id** (`playFrom`). The queue sheet opens at 62 % height, scrolls to the current track, stops following for 3 s after a manual scroll, and pads for the navigation bar.
@@ -248,11 +260,11 @@ platforms carry identical icons.
 ### Install
 
 ```
-HexNC-1.2.1-release.apk     ← recommended; signed and directly installable
-HexNC-1.2.1-debug.apk       ← debug build (package id ends in .debug, installs side by side)
+HexNC-1.2.2-release.apk     ← recommended; signed and directly installable
+HexNC-1.2.2-debug.apk       ← debug build (package id ends in .debug, installs side by side)
 ```
 
-`adb install -r HexNC-1.2.1-release.apk`, or copy the APK to the phone and tap it.
+`adb install -r HexNC-1.2.2-release.apk`, or copy the APK to the phone and tap it.
 
 ### Build
 

@@ -1,6 +1,6 @@
 # HexNC 第二轮重构与优化 · 变更记录
 
-版本：**1.2.1**（Android versionCode **5**） · 基线 1.2.0
+版本：**1.2.2**（Android versionCode **6**） · 基线 1.2.0
 日期：2026-12-10
 
 本文件按任务书 `HexNC-第二轮-重构与优化任务书.md` 的 T1–T7 组织，每条都写明根因、改动、验证方式与真实测试数字。
@@ -100,9 +100,21 @@
 新增 `ui/components/SpinningDisc.kt`：
 - `discAngle(elapsedMs, secondsPerTurn)` 纯函数，12 s 一圈，到 360° 回绕，暂停不清零（`elapsed` 存在 `remember` 里）。
 - 旋转由 `withFrameNanos` 驱动，角度只在 `graphicsLayer { rotationZ = ... }` 里读——每帧只失效绘制，不触发重组。
-- 视觉：`#121316` 黑胶 + 径向高光 + 三条 5–7% 白的细环；封面占盘径 0.52；中心孔 10 dp。
+- 视觉：`#121316` 黑胶 + 径向高光 + 三条 5–7% 白的细环；封面占盘径 0.52（1.2.2 起放大到 0.88，只留边缘一圈黑胶）；中心孔 10 dp。
 - 三种形态 `Spinning / Static / Square`，长按切换；`LocalReduceMotion` 为 true 时强制不动。
 - 已接进播放页封面区（`rotating = isPlaying`），单测 `DiscModeTest` 5 例（角度换算、回绕、慢速盘、非法输入、三态循环）。
+
+---
+
+## 1.2.2 微调：黑胶封面放大到只留边缘一圈
+
+用户看完 1.2.1 的唱片后要求「封面放大、黑胶底盘只留边缘一部分」，改动只在 `ui/components/SpinningDisc.kt`（双端同一份文件）：
+
+- `COVER_RATIO` 0.52 → **0.88**：封面几乎铺满盘面，四周只剩约 6% 半径的薄黑胶边。
+- 沟槽从盘面三道大环（0.86 / 0.74 / 0.62）挪进窄边，改为 **0.915 / 0.962** 两道、白色 7% 与 9%；不挪的话会被封面整片盖住。
+- 封面与黑胶交界处加一道 **1 dp、12% 白色**的细环（画在封面之上），亮封面不会显得像贴上去的。
+- 中心孔 10 dp 保留，落在封面正中，读作唱片的轴孔。
+- 版本 1.2.1 → **1.2.2**（Windows `version` / `packageVersion`，Android `versionCode 6`）；测试数不变（339 / 279），两端全绿。
 
 ---
 
@@ -118,9 +130,11 @@
 - Android：`a2ae648` → `d6cf104` → `6541937` → `08731c1` → `d3a6ffe` → 对应 T3/T7
 
 产物：
-- `HexNC-1.2.1.msi`（Windows 根目录）113,319,936 B，SHA-256 `586A720032DC4A35D79C7FDA96DD0EC03E608977F7D56EA18E93E1E99A4D64BE`
-- `HexNC-1.2.1-debug.apk`（`D:\AI Project\HexNC\TEST`）18,022,170 B，SHA-256 `A8EF0FBD865531057D5056D84FB31BC72753D04E74AFC0BA2B667F4187E4A002`
-- `HexNC-1.2.1-release.apk`（`D:\AI Project\HexNC\TEST`）12,585,825 B，SHA-256 `428469570CC8800AC84524A495353AFA29CB84E586AAC53AF60F92C7B1708D01`
+- `HexNC-1.2.2.msi`（Windows 根目录）113,319,936 B，SHA-256 `254B6AFCC1031A5666A901A1940C68887C47256AA53AB17A966966D4EF9AD164`
+- `HexNC-1.2.2-debug.apk`（`D:\AI Project\HexNC\TEST`）17,646,988 B，SHA-256 `FC1534F656CF969BF77189A914E04C24AE4FDC2706B83D718E078C3092F0E5EA`
+- `HexNC-1.2.2-release.apk`（`D:\AI Project\HexNC\TEST`）12,585,821 B，SHA-256 `04F6262FF3848B21FFBDB2D0F3C39D37E53B307EA02590CF2F1C240234AB2BB8`
+
+> 1.2.1 的三个产物（MSI `586A7200…`、debug `A8EF0FBD…`、release `42846957…`）已经随 GitHub Release 发布；1.2.2 只改了黑胶封面比例与版本号，表格里是当前的最新构建。
 
 安装验证：`msiexec /i` 覆盖已安装的 1.2.1（同版本）退出码 0，ARP 只剩一条 `HexNC 1.2.1`（ProductCode `{EB9E9DCF-AF45-4FD8-B9AD-F432CA4B587A}`），开始菜单同时出现 `HexNC` 与 `Uninstall HexNC`；卸载后 `%LOCALAPPDATA%\HexNC` 与快捷方式清空、`%APPDATA%\HexNC` 曲库保留。
 

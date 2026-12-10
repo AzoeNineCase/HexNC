@@ -69,7 +69,8 @@ fun discAngle(elapsedMs: Long, secondsPerTurn: Float): Float {
 }
 
 /**
- * Cover artwork as a record: a dark vinyl with the artwork in the middle.
+ * Cover artwork as a record: the art fills nearly the whole face and a thin band of vinyl shows at
+ * the rim.
  *
  * Rotation is driven by [withFrameNanos] and read inside [graphicsLayer], so a turn costs one draw
  * invalidation per frame and never recomposes the player. Pausing keeps the current angle, which is
@@ -148,6 +149,7 @@ fun SpinningDisc(
                 )
                 .graphicsLayer { rotationZ = angle },
         ) {
+            // The art reaches almost to the rim, so the grooves may only live in that thin band.
             VinylGrooves(Modifier.fillMaxSize())
             CoverArt(
                 coverUrl = coverUrl,
@@ -156,6 +158,15 @@ fun SpinningDisc(
                 size = size * COVER_RATIO,
                 shape = true,
             )
+            // A hairline where the art meets the vinyl: without it a bright cover looks pasted on.
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.12f),
+                    radius = this.size.minDimension / 2f * COVER_RATIO,
+                    center = Offset(this.size.width / 2f, this.size.height / 2f),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+            }
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -167,15 +178,15 @@ fun SpinningDisc(
     }
 }
 
-/** Four faint rings, enough to read as a record without turning into a pattern. */
+/** Two faint rings in the narrow band between the artwork and the rim. */
 @Composable
 private fun VinylGrooves(modifier: Modifier) {
     androidx.compose.foundation.Canvas(modifier) {
         val radius = this.size.minDimension / 2f
-        val widths = listOf(0.86f, 0.74f, 0.62f)
+        val widths = listOf(0.915f, 0.962f)
         for ((index, factor) in widths.withIndex()) {
             drawCircle(
-                color = Color.White.copy(alpha = 0.05f + index * 0.01f),
+                color = Color.White.copy(alpha = 0.07f + index * 0.02f),
                 radius = radius * factor,
                 center = Offset(this.size.width / 2f, this.size.height / 2f),
                 style = Stroke(width = 1.dp.toPx()),
@@ -184,8 +195,11 @@ private fun VinylGrooves(modifier: Modifier) {
     }
 }
 
-/** The artwork covers just over half the disc, the ratio the plan specifies. */
-private const val COVER_RATIO = 0.52f
+/**
+ * The artwork runs almost out to the rim, so only a thin edge of vinyl stays visible — the look of a
+ * record whose label has grown to cover the whole face.
+ */
+private const val COVER_RATIO = 0.88f
 
 private val discBody = Color(0xFF121316)
 private val discHighlight = Color(0xFF2A2D34)
